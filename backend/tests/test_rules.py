@@ -52,3 +52,15 @@ def test_demo(client):
     body = {k: v for k, v in p.items() if k not in ("id", "created_at")}
     assert client.put("policies/" + p["id"], json=body).json()["version"] == 2
     assert client.put("policies/" + p["id"], json=body).status_code == 409
+
+
+def test_dashboard(client):
+    for db in app.dependency_overrides[session]():
+        seed(db)
+    stats = client.get("overview").json()
+    assert [stats[k] for k in ("agreements", "awaiting", "open", "high")] == [
+        3,
+        2,
+        7,
+        5,
+    ]

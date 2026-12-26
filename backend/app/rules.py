@@ -93,12 +93,12 @@ def finding(
     p: Policy, c: Contract, x: Clause | None, message: str, method: str = "RULE"
 ) -> Finding:
     ref = (
-        f"{x.document_id} Â· {x.section}"
+        f"{x.document_id} · {x.section}"
         if x
-        else "All extracted sections Â· no matching evidence"
+        else "All extracted sections · no matching evidence"
     )
     if x and x.page:
-        ref += f" Â· p. {x.page}"
+        ref += f" · p. {x.page}"
     return Finding(
         contract_id=c.id,
         clause_id=x.id if x else None,
@@ -149,7 +149,7 @@ def check(p: Policy, c: Contract, rows: list[Clause]) -> list[Finding]:
         else:
             notice = p.kind == "notice"
             pattern = (
-                r"\b(\d+) (?:calendar )?days?['â€™]?(?: prior)? written notice"
+                r"\b(\d+) (?:calendar )?days?['’]?(?: prior)? written notice"
                 if notice
                 else r"(?:usd\s*|\$\s*)(\d[\d,]*)(?![\d,]|\.\d| million| billion)"
             )

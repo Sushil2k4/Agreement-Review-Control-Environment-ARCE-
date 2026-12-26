@@ -13,3 +13,5 @@ Phase 1 complete. backend/app, migrations, tests, lock and sample_data added. 8 
 Phase 2 complete. Added rules.py, seed.py, test_rules.py and policy and finding routes and schemas. 16 tests passed with one dependency warning. Samples produced 0, 3 and 4 findings. Presence and threshold checks are lexical. Next verify optional retrieval.
 
 Phase 3 complete. retrieval.py, evaluate.py, rules.py and test_ai.py. 18 tests passed with one warning. Retrieval or abstention 4/4, simulated schema 4/5 including deliberate malformed input, retained spans 1/1, deterministic precision and recall each 3/3. No live provider tested. Next connect frontend.
+
+Phase 4 complete. frontend/src and build configuration, backend overview route and test. Strict build passed, 19 backend tests passed with one warning. Node entry points work around ampersands in Windows paths. Next implement review, history, UI tests and deployment.

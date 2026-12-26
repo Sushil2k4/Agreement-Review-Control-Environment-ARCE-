@@ -125,3 +125,22 @@ class Issue(Record):
     evidence: str
     method: str
     status: Status
+
+
+class Activity(Record):
+    contract_id: UUID
+    finding_id: UUID | None
+    actor: str
+    action: str
+    previous: str | None
+    current: str
+    justification: str | None
+
+
+class Overview(BaseModel):
+    agreements: int
+    awaiting: int
+    open: int
+    high: int
+    recent: list[Agreement]
+    activity: list[Activity]

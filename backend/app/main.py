@@ -214,3 +214,24 @@ def issue(finding_id: UUID, db: DB) -> Issue:
     if not f:
         raise HTTPException(404, "Finding not found")
     return Issue.model_validate(f)
+
+
+from app.db import Event
+from app.schemas import Activity, Overview
+
+
+@app.get(V + "/overview")
+def overview(db: DB) -> Overview:
+    pending = Finding.status.in_(["PENDING", "IN_REVIEW"])
+    return Overview(
+        agreements=db.scalar(select(func.count()).select_from(Contract)),
+        awaiting=db.scalar(
+            select(func.count()).where(Contract.status == "AWAITING_REVIEW")
+        ),
+        open=db.scalar(select(func.count()).where(pending)),
+        high=db.scalar(select(func.count()).where(pending, Finding.severity == "High")),
+        recent=contracts(db, Window(5), "", "REVIEWED").items,
+        activity=Window(6)
+        .read(db, select(Event).order_by(Event.created_at.desc()), Activity)
+        .items,
+    )
