@@ -223,15 +223,19 @@ def analyze(db: Session, c: Contract, user: User | None = None) -> None:
         )
         for p in policies
     ]
-    db.add(
+    from app.services.audit import append
+
+    append(
+        db,
         Event(
+            version_id=v.id,
             contract_id=c.id,
             actor=user.email if user else "System",
             actor_id=user.id if user else None,
             action="Analysis",
             previous="DRAFT",
             current=c.status,
-        )
+        ),
     )
     c.updated = now()
     db.flush()

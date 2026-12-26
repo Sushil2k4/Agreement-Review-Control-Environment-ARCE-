@@ -128,6 +128,10 @@ class Finding(Snapshot, Child, Base):
 
 
 class Event(Child, Base):
+    sequence: M[int] = col(unique=True)
+    version_id: M[UUID | None] = col(ForeignKey("document_versions.id"))
+    previous_hash: M[str]
+    event_hash: M[str]
     __tablename__ = "review_events"
     finding_id: M[UUID | None] = col(ForeignKey("findings.id"), index=True)
     action: M[str]
@@ -169,3 +173,12 @@ def active_versions():
         .where(Version.number == Contract.revision)
         .correlate(None)
     )
+
+
+class Chain(Base):
+    __tablename__ = "audit_head"
+    __table_args__ = (CheckConstraint("id=1"),)
+    id: M[int] = col(primary_key=True, autoincrement=False)
+    created_at = None
+    number: M[int]
+    digest: M[str]

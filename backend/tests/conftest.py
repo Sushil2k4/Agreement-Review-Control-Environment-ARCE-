@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
 from app.auth import hasher
-from app.db import Base, User, session
+from app.db import Base, Chain, User, session
 from app.main import app
 
 TEST_PASSWORD = "Fixture only passphrase"
@@ -34,6 +34,7 @@ def client():
     app.dependency_overrides[session] = override
     with TestClient(app, base_url="http://test/api/v1/") as c:
         with Session(engine) as db:
+            db.add(Chain(id=1, number=0, digest="0" * 64))
             db.add(
                 User(
                     email="admin@arce.test",

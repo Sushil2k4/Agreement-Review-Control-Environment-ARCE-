@@ -141,6 +141,10 @@ class Issue(Record):
 
 
 class Activity(Record):
+    sequence: int
+    version_id: UUID | None
+    previous_hash: str
+    event_hash: str
     contract_id: UUID
     finding_id: UUID | None
     actor: str

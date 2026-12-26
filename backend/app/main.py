@@ -51,6 +51,7 @@ from app.schemas import (
     Status,
     VersionView,
 )
+from app.services.audit_verification import Verification, verify
 
 app = FastAPI(
     title="ARCE",
@@ -301,7 +302,7 @@ def overview(db: DB) -> Overview:
         high=db.scalar(select(func.count()).where(pending, Finding.severity == "High")),
         recent=contracts(db, Window(5), "", "REVIEWED").items,
         activity=Window(6)
-        .read(db, select(Event).order_by(Event.created_at.desc()), Activity)
+        .read(db, select(Event).order_by(Event.sequence.desc()), Activity)
         .items,
     )
 
@@ -318,8 +319,12 @@ def review(user: Writer, finding_id: UUID, body: Decision, db: DB) -> Issue:
         raise HTTPException(409, "Historical findings are closed")
     if f.status not in ("PENDING", "IN_REVIEW") or f.status == body.status:
         raise HTTPException(409, "Decision no longer available")
-    db.add(
+    from app.services.audit import append
+
+    append(
+        db,
         Event(
+            version_id=v.id,
             contract_id=parent,
             finding_id=f.id,
             actor=user.email,
@@ -328,7 +333,7 @@ def review(user: Writer, finding_id: UUID, body: Decision, db: DB) -> Issue:
             previous=f.status,
             current=body.status,
             justification=body.justification,
-        )
+        ),
     )
     f.status = body.status
     contract.updated = now()
@@ -348,9 +353,7 @@ def history(contract_id: UUID, page: Paging, db: DB) -> Page[Activity]:
     get_contract(db, contract_id)
     return page.read(
         db,
-        select(Event)
-        .where(Event.contract_id == contract_id)
-        .order_by(Event.created_at, Event.id),
+        select(Event).where(Event.contract_id == contract_id).order_by(Event.sequence),
         Activity,
     )
 
@@ -388,6 +391,11 @@ def replace(
     analyze(db, c, user)
     db.commit()
     return detail(contract_id, db)
+
+
+@protected.get(V + "/audit/verify")
+def verify_history(user: Admin, db: DB) -> Verification:
+    return verify(db)
 
 
 app.include_router(protected)
