@@ -1,3 +1,4 @@
+import { useMember } from "./Session";
 import { Decision, History } from "./Decision";
 import { useState } from "react";
 import { useParams, useSearchParams, Link } from "react-router-dom";
@@ -93,6 +94,7 @@ function Evidence({ data, selected }: { data: Agreement; selected?: Issue }) {
   );
 }
 function Panel({ f }: { f: Issue }) {
+  const member = useMember();
   return (
     <article>
       <div className="flex gap-2">
@@ -109,7 +111,7 @@ function Panel({ f }: { f: Issue }) {
       </small>
       <h3>{f.policy_ref}</h3>
       <p>{f.expected}</p>
-      <Decision key={f.id} f={f} />
+      {member?.role !== "READ_ONLY" && <Decision key={f.id} f={f} />}
     </article>
   );
 }
@@ -161,6 +163,7 @@ function Focus({ data, id }: { data: Agreement; id: string }) {
   );
 }
 export default function Workspace() {
+  const member = useMember();
   const { id } = useParams();
   const [params] = useSearchParams();
   const selected = params.get("finding");
@@ -190,7 +193,7 @@ export default function Workspace() {
           </section>
           {data.status === "DRAFT" ? (
             <>
-              <Draft data={data} />
+              {member?.role !== "READ_ONLY" && <Draft data={data} />}
               <Evidence data={data} />
             </>
           ) : selected ? (

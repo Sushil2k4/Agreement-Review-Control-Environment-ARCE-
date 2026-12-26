@@ -26,3 +26,6 @@ def seed(db: Session) -> None:
 if __name__ == "__main__":
     with Session(engine) as db:
         seed(db)
+        from app.auth import demo_users
+
+        demo_users(db)

@@ -86,10 +86,15 @@ export async function request<T>(
       ? {}
       : {
           method,
-          headers: form ? {} : { "Content-Type": "application/json" },
+          headers: {
+            "X-ARCE": "1",
+            ...(form ? {} : { "Content-Type": "application/json" }),
+          },
           body: form ? body : JSON.stringify(body),
         },
   );
+  if (response.status === 401 && !path.startsWith("auth/"))
+    window.location.reload();
   if (!response.ok)
     throw Error(
       (await response.json().catch(() => null))?.detail ||

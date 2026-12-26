@@ -135,6 +135,7 @@ class Activity(Record):
     contract_id: UUID
     finding_id: UUID | None
     actor: str
+    actor_id: UUID | None
     action: str
     previous: str | None
     current: str
@@ -151,7 +152,6 @@ class Overview(BaseModel):
 
 
 class Decision(Input):
-    actor: str = Field(min_length=1, max_length=80)
     justification: str | None = Field(None, max_length=2000)
     status: Literal["IN_REVIEW", "ACCEPTED", "REJECTED", "OVERRIDDEN"]
 

@@ -105,3 +105,22 @@ class Event(Child, Base):
     current: M[str]
     justification: M[str | None]
     actor: M[str]
+    actor_id: M[UUID | None] = col(ForeignKey("users.id"))
+
+
+class User(Base):
+    __tablename__ = "users"
+    __table_args__ = (CheckConstraint("role IN ('ADMIN','REVIEWER','READ_ONLY')"),)
+    email: M[str] = col(unique=True)
+    full_name: M[str]
+    role: M[str]
+    password_hash: M[str]
+    is_active: M[bool] = col(default=True)
+    updated_at: M[datetime] = col(DateTime(timezone=True), default=now, onupdate=now)
+
+
+class LoginSession(Base):
+    __tablename__ = "login_sessions"
+    user_id: M[UUID] = col(ForeignKey("users.id"), index=True)
+    fingerprint: M[str] = col(unique=True)
+    expires: M[datetime] = col(DateTime(timezone=True), index=True)

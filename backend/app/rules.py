@@ -5,7 +5,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db import Clause, Contract, Event, Finding, Policy, now
+from app.db import Clause, Contract, Event, Finding, Policy, User, now
 from app.retrieval import assist
 
 
@@ -176,7 +176,7 @@ def check(p: Policy, c: Contract, rows: list[Clause]) -> list[Finding]:
     return issues
 
 
-def analyze(db: Session, c: Contract) -> None:
+def analyze(db: Session, c: Contract, user: User | None = None) -> None:
     rows = list(db.scalars(select(Clause).where(Clause.contract_id == c.id)))
     if not rows:
         raise HTTPException(409, "Attach a document first")
@@ -200,7 +200,8 @@ def analyze(db: Session, c: Contract) -> None:
     db.add(
         Event(
             contract_id=c.id,
-            actor="System",
+            actor=user.email if user else "System",
+            actor_id=user.id if user else None,
             action="Analysis",
             previous="DRAFT",
             current=c.status,

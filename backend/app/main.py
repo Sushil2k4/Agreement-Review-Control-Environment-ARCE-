@@ -1,13 +1,22 @@
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request, UploadFile
+from fastapi import (
+    APIRouter,
+    Depends,
+    FastAPI,
+    HTTPException,
+    Query,
+    Request,
+    UploadFile,
+)
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy import Select, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.auth import Admin, Writer, current, router
 from app.db import Clause, Contract, Document, Event, Finding, Policy, now, session
 from app.ingestion import LIMIT, ingest
 from app.rules import analyze
@@ -32,9 +41,11 @@ from app.schemas import (
 
 app = FastAPI(
     title="ARCE",
-    version="1.0",
+    version="2.0",
     responses={i: {"model": Error} for i in (404, 409, 413, 415, 422)},
 )
+app.include_router(router)
+protected = APIRouter(dependencies=[Depends(current)])
 V = "/api/v1"
 DB = Annotated[Session, Depends(session)]
 
@@ -94,15 +105,15 @@ def health(db: DB) -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.post(V + "/contracts", status_code=201)
-def create(body: Create, db: DB) -> Agreement:
+@protected.post(V + "/contracts", status_code=201)
+def create(user: Writer, body: Create, db: DB) -> Agreement:
     c = Contract(name=body.name)
     db.add(c)
     db.commit()
     return Agreement.model_validate(c)
 
 
-@app.get(V + "/contracts")
+@protected.get(V + "/contracts")
 def contracts(
     db: DB,
     page: Paging,
@@ -134,7 +145,7 @@ def contracts(
     return result
 
 
-@app.get(V + "/contracts/{contract_id}")
+@protected.get(V + "/contracts/{contract_id}")
 def detail(contract_id: UUID, db: DB) -> Detail:
     result = Detail.model_validate(get_contract(db, contract_id))
     result.documents = [
@@ -147,8 +158,8 @@ def detail(contract_id: UUID, db: DB) -> Detail:
     return result
 
 
-@app.post(V + "/contracts/{contract_id}/documents", status_code=201)
-def upload(contract_id: UUID, file: UploadFile, db: DB) -> FileInfo:
+@protected.post(V + "/contracts/{contract_id}/documents", status_code=201)
+def upload(user: Writer, contract_id: UUID, file: UploadFile, db: DB) -> FileInfo:
     doc = ingest(
         db, draft(db, contract_id), file.filename or "", file.file.read(LIMIT + 1)
     )
@@ -156,7 +167,7 @@ def upload(contract_id: UUID, file: UploadFile, db: DB) -> FileInfo:
     return FileInfo.model_validate(doc)
 
 
-@app.get(V + "/contracts/{contract_id}/clauses")
+@protected.get(V + "/contracts/{contract_id}/clauses")
 def clauses(contract_id: UUID, db: DB, page: Paging) -> Page[Segment]:
     get_contract(db, contract_id)
     return page.read(
@@ -168,13 +179,13 @@ def clauses(contract_id: UUID, db: DB, page: Paging) -> Page[Segment]:
     )
 
 
-@app.get(V + "/policies")
+@protected.get(V + "/policies")
 def policies(db: DB, page: Paging) -> Page[RuleView]:
     return page.read(db, select(Policy).order_by(Policy.code), RuleView)
 
 
-@app.post(V + "/policies", status_code=201)
-def add_rule(db: DB, body: Rule) -> RuleView:
+@protected.post(V + "/policies", status_code=201)
+def add_rule(user: Admin, db: DB, body: Rule) -> RuleView:
     if body.version != 1:
         raise HTTPException(422, "New policies start at version 1")
     p = Policy(**body.model_dump())
@@ -183,8 +194,8 @@ def add_rule(db: DB, body: Rule) -> RuleView:
     return RuleView.model_validate(p)
 
 
-@app.put(V + "/policies/{id}")
-def edit_rule(id: UUID, body: Rule, db: DB) -> RuleView:
+@protected.put(V + "/policies/{id}")
+def edit_rule(user: Admin, id: UUID, body: Rule, db: DB) -> RuleView:
     p = db.get(Policy, id, with_for_update=True)
     if not p:
         raise HTTPException(404, "Policy not found")
@@ -197,14 +208,14 @@ def edit_rule(id: UUID, body: Rule, db: DB) -> RuleView:
     return RuleView.model_validate(p)
 
 
-@app.post(V + "/contracts/{contract_id}/analyze")
-def run_analysis(contract_id: UUID, db: DB) -> Detail:
-    analyze(db, draft(db, contract_id))
+@protected.post(V + "/contracts/{contract_id}/analyze")
+def run_analysis(user: Writer, contract_id: UUID, db: DB) -> Detail:
+    analyze(db, draft(db, contract_id), user)
     db.commit()
     return detail(contract_id, db)
 
 
-@app.get(V + "/findings")
+@protected.get(V + "/findings")
 def findings(
     db: DB,
     page: Paging,
@@ -228,7 +239,7 @@ def findings(
     return page.read(db, stmt, Issue)
 
 
-@app.get(V + "/findings/{finding_id}")
+@protected.get(V + "/findings/{finding_id}")
 def issue(finding_id: UUID, db: DB) -> Issue:
     f = db.get(Finding, finding_id)
     if not f:
@@ -236,7 +247,7 @@ def issue(finding_id: UUID, db: DB) -> Issue:
     return Issue.model_validate(f)
 
 
-@app.get(V + "/overview")
+@protected.get(V + "/overview")
 def overview(db: DB) -> Overview:
     pending = Finding.status.in_(["PENDING", "IN_REVIEW"])
     return Overview(
@@ -253,8 +264,8 @@ def overview(db: DB) -> Overview:
     )
 
 
-@app.post(V + "/findings/{finding_id}/review")
-def review(finding_id: UUID, body: Decision, db: DB) -> Issue:
+@protected.post(V + "/findings/{finding_id}/review")
+def review(user: Writer, finding_id: UUID, body: Decision, db: DB) -> Issue:
     parent = db.scalar(select(Finding.contract_id).where(Finding.id == finding_id))
     if not parent:
         raise HTTPException(404, "Finding not found")
@@ -266,7 +277,8 @@ def review(finding_id: UUID, body: Decision, db: DB) -> Issue:
         Event(
             contract_id=parent,
             finding_id=f.id,
-            actor=body.actor,
+            actor=user.email,
+            actor_id=user.id,
             action="Review",
             previous=f.status,
             current=body.status,
@@ -286,7 +298,7 @@ def review(finding_id: UUID, body: Decision, db: DB) -> Issue:
     return Issue.model_validate(f)
 
 
-@app.get(V + "/contracts/{contract_id}/audit")
+@protected.get(V + "/contracts/{contract_id}/audit")
 def history(contract_id: UUID, page: Paging, db: DB) -> Page[Activity]:
     get_contract(db, contract_id)
     return page.read(
@@ -296,3 +308,6 @@ def history(contract_id: UUID, page: Paging, db: DB) -> Page[Activity]:
         .order_by(Event.created_at, Event.id),
         Activity,
     )
+
+
+app.include_router(protected)

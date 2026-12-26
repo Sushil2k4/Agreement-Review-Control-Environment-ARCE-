@@ -1,14 +1,20 @@
 import os
 
-os.environ.update(DATABASE_URL="sqlite://", LLM_API_KEY="")
+os.environ.update(
+    DATABASE_URL="sqlite://", LLM_API_KEY="", SESSION_KEY="a" * 48, COOKIE_SECURE="0"
+)
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
-from app.db import Base, session
+from app.auth import hasher
+from app.db import Base, User, session
 from app.main import app
+
+TEST_PASSWORD = "Fixture only passphrase"
+HASH = hasher.hash(TEST_PASSWORD)
 
 
 @pytest.fixture
@@ -27,6 +33,23 @@ def client():
 
     app.dependency_overrides[session] = override
     with TestClient(app, base_url="http://test/api/v1/") as c:
+        with Session(engine) as db:
+            db.add(
+                User(
+                    email="admin@arce.test",
+                    role="ADMIN",
+                    full_name="Demo",
+                    password_hash=HASH,
+                )
+            )
+            db.commit()
+        c.headers["X-ARCE"] = "1"
+        assert (
+            c.post(
+                "auth/login", json=dict(email="admin@arce.test", password=TEST_PASSWORD)
+            ).status_code
+            == 200
+        )
         yield c
     app.dependency_overrides.clear()
     engine.dispose()

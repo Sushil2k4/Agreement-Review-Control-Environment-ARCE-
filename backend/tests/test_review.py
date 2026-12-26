@@ -15,14 +15,12 @@ def issues(client):
 def test_reason(client, issues, status):
     url = "findings/" + issues["id"] + "/review"
     assert (
-        client.post(
-            url, json=dict(actor="A", status=status, justification="  ")
-        ).status_code
+        client.post(url, json=dict(status=status, justification="  ")).status_code
         == 422
     )
     assert (
         client.post(
-            url, json=dict(actor="A", status=status, justification="Verified exception")
+            url, json=dict(status=status, justification="Verified exception")
         ).status_code
         == 200
     )
@@ -32,7 +30,7 @@ def test_history(client, issues):
     id = issues["contract_id"]
     path = "contracts/" + id
     url = "findings/" + issues["id"] + "/review"
-    body = dict(actor="Reviewer", status="IN_REVIEW")
+    body = dict(status="IN_REVIEW")
     assert client.post(url, json=body).status_code == 200
     assert client.post(url, json=body).status_code == 409
     assert client.post(url, json=dict(actor=" ", status="ACCEPTED")).status_code == 422
@@ -40,7 +38,7 @@ def test_history(client, issues):
         assert (
             client.post(
                 "findings/" + f["id"] + "/review",
-                json=dict(actor="Reviewer", status="ACCEPTED"),
+                json=dict(status="ACCEPTED"),
             ).status_code
             == 200
         )
@@ -53,5 +51,5 @@ def test_history(client, issues):
         and events[1]["previous"] == "PENDING"
         and events[1]["current"] == "IN_REVIEW"
     )
-    assert events[-1]["actor"] == "Reviewer"
+    assert events[-1]["actor"] == "admin@arce.test"
     assert client.get("overview").json()["recent"][0]["id"] == id

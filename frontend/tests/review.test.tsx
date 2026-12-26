@@ -40,9 +40,6 @@ it.each(["REJECTED", "OVERRIDDEN"])("requires a reason for %s", (status) => {
       <Decision f={f} />
     </QueryClientProvider>,
   );
-  fireEvent.change(screen.getByLabelText("Reviewer ID"), {
-    target: { value: "A" },
-  });
   fireEvent.change(screen.getByLabelText("Decision"), {
     target: { value: status },
   });
