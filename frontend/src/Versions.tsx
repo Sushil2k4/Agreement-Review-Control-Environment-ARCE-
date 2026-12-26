@@ -1,3 +1,4 @@
+import { Drop } from "./Drop";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { z } from "zod";
@@ -84,7 +85,7 @@ function Compare({ path, n }: { path: string; n: number }) {
   return (
     <State query={query}>
       {(d) => (
-        <section>
+        <section className="comparison">
           <h2>
             Compare v{n - 1} → v{n}
           </h2>
@@ -112,6 +113,28 @@ function Compare({ path, n }: { path: string; n: number }) {
                 <p key={p}>{p}</p>
               ))}
             </details>
+            <div className="tools">
+              <select
+                aria-label="Jump to change"
+                value=""
+                onChange={(e) => {
+                  const node = document.getElementById(e.target.value);
+                  node?.focus();
+                  node?.scrollIntoView({ block: "start" });
+                }}
+              >
+                <option value="">Jump to change</option>
+                {d.changes.map(
+                  (x, i) =>
+                    x.outcome !== "UNCHANGED" && (
+                      <option key={i} value={"change" + i}>
+                        {i + 1} · {x.outcome} ·{" "}
+                        {x.after?.section || x.before?.section}
+                      </option>
+                    ),
+                )}
+              </select>
+            </div>
             <label>
               <input
                 type="checkbox"
@@ -126,7 +149,7 @@ function Compare({ path, n }: { path: string; n: number }) {
           </article>
           {d.changes.map((x, i) =>
             !show && x.outcome === "UNCHANGED" ? null : (
-              <article key={i}>
+              <article key={i} id={"change" + i} tabIndex={-1}>
                 <Badge value={x.outcome} />{" "}
                 {x.score !== null && <small>Match score {x.score}</small>}
                 <div className="split">
@@ -223,10 +246,7 @@ export function Versions({ data }: { data: Agreement }) {
                 });
               }}
             >
-              <label>
-                Complete replacement (PDF or TXT)
-                <input name="file" required type="file" accept=".pdf,.txt" />
-              </label>
+              <Drop pending={upload.isPending} replace />
               <small>
                 Submitting seals a new snapshot and closes earlier findings to
                 further review.

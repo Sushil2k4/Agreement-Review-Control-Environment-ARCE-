@@ -7,7 +7,8 @@ import { chromium } from "playwright";
 import { mkdir, readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 await mkdir("../.local", { recursive: true });
-const root = "http://localhost:8131";
+const root = process.env.ARCE_CHECK_ORIGIN || "http://localhost:8131";
+assert(["http://localhost:5173", "http://localhost:8131"].includes(root));
 process.loadEnvFile("../.env");
 assert(process.env.CLERK_SECRET_KEY?.startsWith("sk_test_"));
 process.env.CLERK_PUBLISHABLE_KEY = process.env.VITE_CLERK_PUBLISHABLE_KEY;
@@ -116,6 +117,7 @@ try {
     .getByLabel("Justification", { exact: false })
     .fill("Fictional pilot exception for testing only");
   await page.getByRole("button", { name: "Record decision" }).click();
+  await page.getByRole("button", { name: "Confirm decision" }).click();
   await page.getByText("Decision recorded", { exact: false }).waitFor();
   await page.reload();
   await page.getByText("Fictional pilot exception for testing only").waitFor();

@@ -97,6 +97,7 @@ export function Timeline({
 }) {
   return (
     <div className="timeline">
+      {!items.length && <p>No matching events.</p>}
       {items.map((e) => (
         <article key={e.id}>
           <Link
