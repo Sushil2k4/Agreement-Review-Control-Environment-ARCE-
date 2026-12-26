@@ -1,0 +1,37 @@
+policy|relevant|category|flag|passage
+0|1|Termination|0|Termination requires 30 days written notice.
+0|1|Termination|1|Termination requires 8 calendar days' written notice.
+0|1|Termination|1|Either party may exit on five days warning.
+0|1|Termination|1|Cancellation without any advance notice is allowed.
+0|1|Termination|1|Termination on 10 days written notice or 60 days written notice.
+0|0|Other|1|Notify the help desk of maintenance windows.
+0|0|Payment Terms|1|Invoices require written notice of billing errors.
+0|0|Other|1|Schedule omitted.
+1|1|Liability|0|Aggregate liability cap USD 1,000,000.
+1|1|Liability|1|Liability is limited to USD 999999.
+1|1|Liability|1|Maximum exposure for damages is fifty pounds.
+1|1|Liability|1|The liability cap is a reasonable amount.
+1|1|Liability|1|Liability shall not exceed USD 200 or USD 500.
+1|0|Other|1|The aggregate number of seats is limited to ten.
+1|0|Payment Terms|1|Invoice in USD for engineering services.
+2|1|Governing Law|0|Governing law: New York
+2|1|Governing Law|0|This agreement is governed by English law.
+2|1|Governing Law|1|Governing law:
+2|1|Governing Law|1|Construe this instrument under the statutes of Oregon.
+2|0|Other|1|A law library hosts the training seminar.
+2|0|Other|1|Jurisdiction of the project team is internal.
+3|1|Audit Rights|0|Audit rights include access to service records.
+3|1|Audit Rights|0|The buyer may inspect the supplier's ledgers.
+3|1|Audit Rights|1|Audit access is expressly prohibited.
+3|1|Audit Rights|0|The client may examine books and accounts.
+3|0|Other|1|Access to the lobby requires a pass.
+3|0|Other|1|The annual audit conference is in June.
+3|0|Other|1|Page intentionally blank.
+5|1|Confidentiality|0|Confidentiality obligations survive for five years.
+5|1|Confidentiality|0|Keep proprietary material secret.
+5|1|Confidentiality|1|Confidentiality is not required.
+5|1|Confidentiality|0|Do not disclose private information to strangers.
+5|1|Confidentiality|0|Non-disclosure applies to the attached schedule.
+5|0|Other|1|The cafeteria offers private dining.
+5|0|Payment Terms|1|The parties pay invoices monthly.
+5|0|Other|1|The parties shall discuss next steps.

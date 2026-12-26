@@ -11,7 +11,6 @@ import {
   FileSearch,
   Clock3,
   Flag,
-  Scale,
 } from "lucide-react";
 import {
   agreement,
@@ -330,6 +329,7 @@ function Findings() {
   );
 }
 function Policies() {
+  const member = useMember();
   const [page, set] = useState(0);
   const data = useList("policies", policy, page);
   const edit = useWrite(({ id, body }: { id: string; body: unknown }) =>
@@ -369,43 +369,45 @@ function Policies() {
                       });
                     }}
                   >
-                    <label>
-                      Requirement notes
-                      <input
-                        required
-                        name="requirement"
-                        defaultValue={p.requirement}
-                      />
-                    </label>
-                    {p.threshold && (
+                    <fieldset disabled={member?.role !== "ADMIN"}>
                       <label>
-                        Minimum {p.kind === "cap" ? "USD" : "days"}
+                        Requirement notes
                         <input
-                          name="threshold"
-                          type="number"
-                          min="1"
                           required
-                          defaultValue={p.threshold}
+                          name="requirement"
+                          defaultValue={p.requirement}
                         />
                       </label>
-                    )}
-                    <label>
-                      Severity
-                      <select name="severity" defaultValue={p.severity}>
-                        {["Low", "Medium", "High"].map((v) => (
-                          <option key={v}>{v}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      <input
-                        type="checkbox"
-                        name="active"
-                        defaultChecked={p.active}
-                      />{" "}
-                      Active
-                    </label>
-                    <button disabled={edit.isPending}>Save revision</button>
+                      {p.threshold && (
+                        <label>
+                          Minimum {p.kind === "cap" ? "USD" : "days"}
+                          <input
+                            name="threshold"
+                            type="number"
+                            min="1"
+                            required
+                            defaultValue={p.threshold}
+                          />
+                        </label>
+                      )}
+                      <label>
+                        Severity
+                        <select name="severity" defaultValue={p.severity}>
+                          {["Low", "Medium", "High"].map((v) => (
+                            <option key={v}>{v}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <label>
+                        <input
+                          type="checkbox"
+                          name="active"
+                          defaultChecked={p.active}
+                        />{" "}
+                        Active
+                      </label>
+                      <button disabled={edit.isPending}>Save revision</button>
+                    </fieldset>
                   </form>
                 </details>
               ))}
@@ -417,7 +419,16 @@ function Policies() {
     </>
   );
 }
+import { Session, Account, Users, useMember } from "./Session";
 export default function App() {
+  return (
+    <Session>
+      <Shell />
+    </Session>
+  );
+}
+function Shell() {
+  const member = useMember();
   return (
     <>
       <header>
@@ -439,22 +450,28 @@ export default function App() {
               {name}
             </NavLink>
           ))}
-          <span>
-            <Scale size={16} /> Local demo
-          </span>
+          {member?.role === "ADMIN" && <NavLink to="/users">Access</NavLink>}
+          <Account />
         </nav>
       </header>
       <main>
         <div className="top">
           <small>Agreement Review &amp; Control Environment</small>
-          <Link className="primary" to="/new">
-            <Plus size={16} />
-            New agreement
-          </Link>
+          {member?.role !== "READ_ONLY" && (
+            <Link className="primary" to="/new">
+              <Plus size={16} />
+              New agreement
+            </Link>
+          )}
         </div>
         <Routes>
           <Route path="/" element={<Home />} />
-          <Route path="/new" element={<New />} />
+          {member?.role === "ADMIN" && (
+            <Route path="/users" element={<Users />} />
+          )}
+          {member?.role !== "READ_ONLY" && (
+            <Route path="/new" element={<New />} />
+          )}
           <Route path="/agreements" element={<Agreements />} />
           <Route path="/agreements/:id" element={<Workspace />} />
           <Route path="/findings" element={<Findings />} />

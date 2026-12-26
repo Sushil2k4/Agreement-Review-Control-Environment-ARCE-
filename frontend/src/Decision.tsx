@@ -32,20 +32,14 @@ export function Decision({ f }: { f: Issue }) {
       onSubmit={(e) => {
         e.preventDefault();
         const data = new FormData(e.currentTarget);
-        const actor = String(data.get("actor")).trim(),
-          justification = String(data.get("reason")).trim();
-        if (!actor || !status)
-          return warn("Enter a reviewer and choose a decision.");
+        const justification = String(data.get("reason")).trim();
+        if (!status) return warn("Choose a decision.");
         if (reason && !justification)
           return warn("Enter a justification for this decision.");
         warn("");
-        review.mutate({ actor, status, justification: justification || null });
+        review.mutate({ status, justification: justification || null });
       }}
     >
-      <label>
-        Reviewer ID
-        <input required name="actor" maxLength={80} />
-      </label>
       <label>
         Decision
         <select required value={status} onChange={(e) => set(e.target.value)}>

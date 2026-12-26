@@ -1,3 +1,5 @@
+> Historical MVP specification. See [ARCE 2.0](v2/implementation-status.md) for the current design and verification.
+
 # Modular monolith
 React Router and Query consume a same-origin FastAPI API via a static web proxy. Pydantic defines the wire boundary. SQLAlchemy transactions own one PostgreSQL store. Synchronous bounded ingestion keeps the demo free of queues. Serialize mutations on the agreement row. Alembic owns schema changes.
 

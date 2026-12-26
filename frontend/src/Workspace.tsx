@@ -1,3 +1,4 @@
+import { useMember } from "./Session";
 import { Decision, History } from "./Decision";
 import { useState } from "react";
 import { useParams, useSearchParams, Link } from "react-router-dom";
@@ -60,9 +61,22 @@ function Draft({ data }: { data: Agreement }) {
     </section>
   );
 }
-function Evidence({ data, selected }: { data: Agreement; selected?: Issue }) {
+function Evidence({
+  data,
+  selected,
+  versionId,
+}: {
+  data: Agreement;
+  selected?: Issue;
+  versionId?: string;
+}) {
   const [page, set] = useState(0);
-  const rows = useList("contracts/" + data.id + "/clauses", clause, page);
+  const rows = useList(
+    "contracts/" + data.id + "/clauses",
+    clause,
+    page,
+    versionId ? { version_id: versionId } : {},
+  );
   return (
     <section>
       <h2>Document text</h2>
@@ -92,7 +106,8 @@ function Evidence({ data, selected }: { data: Agreement; selected?: Issue }) {
     </section>
   );
 }
-function Panel({ f }: { f: Issue }) {
+function Panel({ f, historical }: { f: Issue; historical: boolean }) {
+  const member = useMember();
   return (
     <article>
       <div className="flex gap-2">
@@ -105,45 +120,109 @@ function Panel({ f }: { f: Issue }) {
         {f.observed || "No matching text found. Check the complete source."}
       </blockquote>
       <small>
-        {f.evidence} · {f.method}
+        {f.evidence} ·{" "}
+        {f.method === "RULE" ? "Deterministic rule" : "AI suggestion"} · Version{" "}
+        {f.version_id}
       </small>
       <h3>{f.policy_ref}</h3>
       <p>{f.expected}</p>
-      <Decision key={f.id} f={f} />
+      {historical ? (
+        <p>Historical outcome · {f.status}</p>
+      ) : (
+        member?.role !== "READ_ONLY" && <Decision key={f.id} f={f} />
+      )}
     </article>
   );
 }
+import { Versions, Trace, version } from "./Versions";
 function Review({ data, selected }: { data: Agreement; selected?: Issue }) {
-  const [page, set] = useState(0);
-  const findings = useList("findings", issue, page, { contract_id: data.id });
+  const [params] = useSearchParams();
+  const id = selected?.version_id || params.get("version");
+  const rows = useList(
+    "contracts/" + data.id + "/versions",
+    version,
+    0,
+    id ? { version_id: id } : {},
+  );
   return (
-    <div className="split">
-      <Evidence data={data} selected={selected} />
-      <div>
-        <section>
-          <h2>Findings · {data.finding_count}</h2>
-          {selected && <Panel f={selected} />}
-          <State query={findings}>
-            {(d) => (
-              <>
-                {d.items.map((f) => (
-                  <Link
-                    key={f.id}
-                    className={
-                      "row " + (f.id === selected?.id ? "selected" : "")
-                    }
-                    to={"?finding=" + f.id}
-                  >
-                    <Badge value={f.status} /> {f.description}
-                  </Link>
-                ))}
-                <Pager page={page} set={set} total={d.total} />
-              </>
-            )}
-          </State>
-        </section>
+    <State query={rows}>
+      {(d) =>
+        d.items.length ? (
+          <Snapshot
+            key={d.items[0].id}
+            data={data}
+            v={d.items[0]}
+            selected={selected}
+          />
+        ) : (
+          <p role="alert">Version unavailable.</p>
+        )
+      }
+    </State>
+  );
+}
+function Snapshot({
+  data,
+  selected,
+  v,
+}: {
+  data: Agreement;
+  selected?: Issue;
+  v: z.infer<typeof version>;
+}) {
+  const historical = v.number !== data.revision;
+  const [page, set] = useState(0);
+  const findings = useList("findings", issue, page, {
+    contract_id: data.id,
+    version_id: v.id,
+  });
+  return (
+    <>
+      <section>
+        <h2>
+          {historical ? "Historical snapshot" : "Current snapshot"} · v
+          {v.number} · {v.status}{" "}
+          {historical && (
+            <Link to={"/agreements/" + data.id}>Return to current</Link>
+          )}
+        </h2>
+        <small className="px-5 py-2">
+          {v.snapshot.title} · {v.snapshot.analysis}
+        </small>
+      </section>
+      <Trace v={v} />
+      <div className="split">
+        <Evidence
+          data={{ ...data, documents: v.files }}
+          selected={selected}
+          versionId={v.id}
+        />
+        <div>
+          <section>
+            <h2>Findings · {findings.data?.total ?? "…"}</h2>
+            {selected && <Panel f={selected} historical={historical} />}
+            <State query={findings}>
+              {(d) => (
+                <>
+                  {d.items.map((f) => (
+                    <Link
+                      key={f.id}
+                      className={
+                        "row " + (f.id === selected?.id ? "selected" : "")
+                      }
+                      to={"?finding=" + f.id}
+                    >
+                      <Badge value={f.status} /> {f.description}
+                    </Link>
+                  ))}
+                  <Pager page={page} set={set} total={d.total} />
+                </>
+              )}
+            </State>
+          </section>
+        </div>
       </div>
-    </div>
+    </>
   );
 }
 function Focus({ data, id }: { data: Agreement; id: string }) {
@@ -161,6 +240,7 @@ function Focus({ data, id }: { data: Agreement; id: string }) {
   );
 }
 export default function Workspace() {
+  const member = useMember();
   const { id } = useParams();
   const [params] = useSearchParams();
   const selected = params.get("finding");
@@ -170,6 +250,7 @@ export default function Workspace() {
       {(data) => (
         <>
           <h1>{data.name}</h1>
+          <small>Latest agreement details · v{data.revision}</small>
           <section className="meta">
             <div>
               <Badge value={data.status} /> {data.analysis}
@@ -188,9 +269,10 @@ export default function Workspace() {
               </div>
             ))}
           </section>
+          {data.status !== "DRAFT" && <Versions data={data} />}
           {data.status === "DRAFT" ? (
             <>
-              <Draft data={data} />
+              {member?.role !== "READ_ONLY" && <Draft data={data} />}
               <Evidence data={data} />
             </>
           ) : selected ? (

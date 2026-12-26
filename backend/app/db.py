@@ -3,7 +3,15 @@ from datetime import datetime, timezone
 from typing import Iterator
 from uuid import UUID, uuid4
 
-from sqlalchemy import JSON, CheckConstraint, DateTime, ForeignKey, create_engine
+from sqlalchemy import (
+    JSON,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    UniqueConstraint,
+    create_engine,
+    select,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Session
 from sqlalchemy.orm import Mapped as M
@@ -28,6 +36,7 @@ class Base(DeclarativeBase):
 
 class Contract(Base):
     __tablename__ = "contracts"
+    revision: M[int] = col(default=1)
     name: M[str]
     title: M[str | None]
     parties: M[str | None]
@@ -43,14 +52,35 @@ class Child:
     contract_id: M[UUID] = col(ForeignKey("contracts.id"), index=True)
 
 
-class Document(Child, Base):
+class Version(Child, Base):
+    __tablename__ = "document_versions"
+    __table_args__ = (
+        UniqueConstraint("contract_id", "number"),
+        CheckConstraint("number>0"),
+    )
+    number: M[int]
+    status: M[str] = col(default="DRAFT")
+    snapshot: M[dict] = col(JSON, default=dict)
+
+
+class Snapshot:
+    version_id: M[UUID] = col(ForeignKey("document_versions.id"), index=True)
+
+
+class Document(Snapshot, Child, Base):
     __tablename__ = "contract_documents"
+    uploaded_by: M[UUID | None] = col(ForeignKey("users.id"))
+    uploader: M[str | None]
+    size: M[int | None]
+    mime: M[str | None]
+    storage_ref: M[UUID | None] = col(unique=True)
+    content: M[bytes | None] = col(deferred=True)
     filename: M[str]
     digest: M[str] = col(unique=True)
     pages: M[list[str]] = col(JSON().with_variant(JSONB(), "postgresql"))
 
 
-class Clause(Child, Base):
+class Clause(Snapshot, Child, Base):
     __tablename__ = "clauses"
     document_id: M[UUID] = col(ForeignKey("contract_documents.id"), index=True)
     position: M[int]
@@ -77,7 +107,7 @@ class Policy(Base):
     threshold: M[int | None]
 
 
-class Finding(Child, Base):
+class Finding(Snapshot, Child, Base):
     __tablename__ = "findings"
     __table_args__ = (
         CheckConstraint(
@@ -98,6 +128,10 @@ class Finding(Child, Base):
 
 
 class Event(Child, Base):
+    sequence: M[int] = col(unique=True)
+    version_id: M[UUID | None] = col(ForeignKey("document_versions.id"))
+    previous_hash: M[str]
+    event_hash: M[str]
     __tablename__ = "review_events"
     finding_id: M[UUID | None] = col(ForeignKey("findings.id"), index=True)
     action: M[str]
@@ -105,3 +139,46 @@ class Event(Child, Base):
     current: M[str]
     justification: M[str | None]
     actor: M[str]
+    actor_id: M[UUID | None] = col(ForeignKey("users.id"))
+
+
+class User(Base):
+    __tablename__ = "users"
+    __table_args__ = (CheckConstraint("role IN ('ADMIN','REVIEWER','READ_ONLY')"),)
+    email: M[str] = col(unique=True)
+    full_name: M[str]
+    role: M[str]
+    password_hash: M[str]
+    is_active: M[bool] = col(default=True)
+    updated_at: M[datetime] = col(DateTime(timezone=True), default=now, onupdate=now)
+
+
+class LoginSession(Base):
+    __tablename__ = "login_sessions"
+    user_id: M[UUID] = col(ForeignKey("users.id"), index=True)
+    fingerprint: M[str] = col(unique=True)
+    expires: M[datetime] = col(DateTime(timezone=True), index=True)
+
+
+def version(db: Session, c: Contract) -> Version:
+    return db.scalars(
+        select(Version).where(Version.contract_id == c.id, Version.number == c.revision)
+    ).one()
+
+
+def active_versions():
+    return (
+        select(Version.id)
+        .join(Contract)
+        .where(Version.number == Contract.revision)
+        .correlate(None)
+    )
+
+
+class Chain(Base):
+    __tablename__ = "audit_head"
+    __table_args__ = (CheckConstraint("id=1"),)
+    id: M[int] = col(primary_key=True, autoincrement=False)
+    created_at = None
+    number: M[int]
+    digest: M[str]

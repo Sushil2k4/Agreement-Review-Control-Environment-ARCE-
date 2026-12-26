@@ -81,7 +81,8 @@ export function Timeline({ items }: { items: z.infer<typeof event>[] }) {
       {items.map((e) => (
         <article key={e.id}>
           <small>
-            {stamp(e.created_at)} · {e.actor}
+            #{e.sequence} · {stamp(e.created_at)} · {e.actor}{" "}
+            {e.actor_id ? "· Authenticated" : "· System or legacy"}
           </small>
           <div>
             <Link
@@ -96,6 +97,13 @@ export function Timeline({ items }: { items: z.infer<typeof event>[] }) {
           </div>
           {e.previous} → {e.current}
           {e.justification && <p>{e.justification}</p>}
+          <details>
+            <summary>Event details</summary>
+            <small>
+              {e.id} · {e.actor_id || "No authenticated identity"} · SHA-256{" "}
+              {e.event_hash}
+            </small>
+          </details>
         </article>
       ))}
     </>

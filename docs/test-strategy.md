@@ -1,3 +1,5 @@
+> Historical MVP specification. See [ARCE 2.0](v2/implementation-status.md) for the current design and verification.
+
 # Verification
 
 Run the commands in the [README](../README.md). Tests use HTTPX via FastAPI TestClient and an isolated SQLite store with foreign keys. They exercise validation, provenance, duplicate detection, multiple files, frozen analysis, threshold boundaries, policy updates, provider fallback, rejected transitions, justifications, audit entries and dashboard totals.

@@ -1,3 +1,5 @@
+> Historical MVP specification. See [ARCE 2.0](v2/implementation-status.md) for the current design and verification.
+
 # Review lifecycle
 Create a draft with a name, attach one or more unique documents and explicitly run analysis. Reject malformed, duplicate, oversized and empty input atomically. Freeze documents and findings after analysis to preserve evidence. For revisions create a new agreement with changed source. Unknown classifications require inspection.
 
