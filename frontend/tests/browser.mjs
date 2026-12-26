@@ -1,8 +1,18 @@
+import {
+  clerk,
+  clerkSetup,
+  setupClerkTestingToken,
+} from "@clerk/testing/playwright";
 import { chromium } from "playwright";
 import { mkdir, readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 await mkdir("../.local", { recursive: true });
-const root = "http://127.0.0.1:8131";
+const root = "http://localhost:8131";
+process.loadEnvFile("../.env");
+assert(process.env.CLERK_SECRET_KEY?.startsWith("sk_test_"));
+process.env.CLERK_PUBLISHABLE_KEY = process.env.VITE_CLERK_PUBLISHABLE_KEY;
+await clerkSetup({ dotenv: false });
+
 const browser = await chromium.launch({
   channel: process.env.BROWSER_CHANNEL || "chrome",
 });
@@ -10,22 +20,55 @@ try {
   const page = await browser.newPage({
     viewport: { width: 1440, height: 900 },
   });
-  page.setDefaultTimeout(12000);
+  page.setDefaultTimeout(35000);
   const errors = [];
-  page.on("pageerror", (e) => errors.push(e.message));
-  const password =
-    process.env.DEMO_PASSWORD ||
-    (await readFile("../.env", "utf8"))
-      .match(/^DEMO_PASSWORD=(.+)$/m)?.[1]
-      ?.trim();
-  assert(password);
-  async function login(account) {
-    await page.getByLabel("Email").fill(account + "@arce.test");
-    await page.getByLabel("Password").fill(password);
-    await page.getByRole("button", { name: "Sign in" }).click();
+  page.on("pageerror", (e) => errors.push(e.name));
+  page.on("response", (r) => {
+    if (r.url().startsWith(root + "/api/") && r.status() >= 400)
+      console.log("API", r.status(), new URL(r.url()).pathname);
+  });
+  await setupClerkTestingToken({ page });
+  async function login(role) {
+    await page.goto(root + "/sign-in");
+    await clerk.loaded({ page });
+    const emailAddress =
+      process.env["CLERK_TEST_" + role.toUpperCase() + "_EMAIL"];
+    assert(emailAddress, "Set the three CLERK_TEST_*_EMAIL values");
+    await clerk.signIn({ page, emailAddress });
+    await page.goto(root);
     await page.getByText("Review queue").waitFor();
+    console.log("Authenticated", role);
   }
-  await page.goto(root);
+  async function logout() {
+    await clerk.signOut({ page });
+    await page.goto(root);
+    await page.waitForURL(/\/sign-in/);
+  }
+  await login("admin");
+  await page.getByRole("link", { name: "Access", exact: true }).click();
+  await page.getByText(/Verified \d+ events/).waitFor();
+  for (const role of ["REVIEWER", "READER"]) {
+    const id = process.env["CLERK_TEST_" + role + "_ID"];
+    assert(id, "Set test subject IDs");
+    const row = page.locator("article").filter({ hasText: id });
+    if (!(await row.count())) {
+      await page.getByLabel("Verified Clerk user ID").fill(id);
+      await page.getByRole("button", { name: "Grant access" }).click();
+      await row.waitFor();
+    }
+    if (
+      role === "REVIEWER" &&
+      (await row.getByRole("combobox").inputValue()) === "READ_ONLY"
+    ) {
+      await Promise.all([
+        page.waitForResponse(
+          (r) => r.request().method() === "PUT" && r.status() === 200,
+        ),
+        row.getByRole("combobox").selectOption("REVIEWER"),
+      ]);
+    }
+  }
+  await logout();
   await login("reviewer");
   assert.equal(
     await page.getByRole("link", { name: "Access", exact: true }).count(),
@@ -97,15 +140,15 @@ try {
     ),
   );
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.getByText("Sign out").click();
+  await logout();
   await login("reader");
   assert.equal(await page.getByText("New agreement").count(), 0);
-  await page.getByText("Sign out").click();
+  await logout();
   await login("admin");
   await page.getByRole("link", { name: "Access", exact: true }).click();
   await page.getByText(/Verified \d+ events/).waitFor();
-  await page.getByText("Sign out").click();
-  await page.getByLabel("Email").waitFor();
+  await logout();
+
   assert.deepEqual(errors, []);
   console.log(
     "PASS upload, analysis, evidence, override, reload, audit and mobile width",
