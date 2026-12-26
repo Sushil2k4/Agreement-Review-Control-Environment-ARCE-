@@ -77,3 +77,51 @@ class Page[T](BaseModel):
 
 class Error(BaseModel):
     detail: str
+
+
+from pydantic import model_validator
+from typing import Self
+
+
+class Rule(Input):
+    code: str = Field(pattern="^POL-[A-Z0-9-]{2,40}$")
+    name: str = Field(min_length=1, max_length=100)
+    description: str = Field(min_length=1, max_length=500)
+    requirement: str = Field(min_length=1, max_length=500)
+    category: Category
+    severity: Severity
+    active: bool = True
+    kind: Literal["presence", "dates", "notice", "cap"]
+    threshold: int | None = Field(default=None, ge=1, le=2000000000)
+    version: int = Field(default=1, ge=1)
+
+    @model_validator(mode="after")
+    def valid(self) -> Self:
+        if (self.kind in ("notice", "cap")) != (self.threshold is not None):
+            raise ValueError("Threshold required only for notice and cap")
+        if self.category != {
+            "notice": "Termination",
+            "cap": "Liability",
+            "dates": "Other",
+        }.get(self.kind, self.category):
+            raise ValueError("Rule category mismatch")
+        return self
+
+
+class RuleView(Rule, Record):
+    pass
+
+
+class Issue(Record):
+    contract_id: UUID
+    clause_id: UUID | None
+    policy_id: UUID
+    policy_ref: str
+    category: Category
+    severity: Severity
+    description: str
+    expected: str
+    observed: str | None
+    evidence: str
+    method: str
+    status: Status

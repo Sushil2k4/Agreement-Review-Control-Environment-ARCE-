@@ -9,3 +9,5 @@
 Limitations include heuristic parsing and trusted local use.
 
 Phase 1 complete. backend/app, migrations, tests, lock and sample_data added. 8 tests passed with one upstream deprecation warning. SQLite upgrade and Alembic check passed. Searchable PDF only. Next implement rules and seed loading.
+
+Phase 2 complete. Added rules.py, seed.py, test_rules.py and policy and finding routes and schemas. 16 tests passed with one dependency warning. Samples produced 0, 3 and 4 findings. Presence and threshold checks are lexical. Next verify optional retrieval.

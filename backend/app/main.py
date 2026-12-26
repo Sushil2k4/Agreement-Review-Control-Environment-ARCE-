@@ -144,3 +144,73 @@ def clauses(contract_id: UUID, db: DB, page: Paging) -> Page[Segment]:
         .order_by(Clause.document_id, Clause.position),
         Segment,
     )
+
+
+from app.db import Policy
+from app.schemas import Rule, RuleView, Issue, Severity, Category, Status
+from app.rules import analyze
+
+
+@app.get(V + "/policies")
+def policies(db: DB, page: Paging) -> Page[RuleView]:
+    return page.read(db, select(Policy).order_by(Policy.code), RuleView)
+
+
+@app.post(V + "/policies", status_code=201)
+def add_rule(db: DB, body: Rule) -> RuleView:
+    if body.version != 1:
+        raise HTTPException(422, "New policies start at version 1")
+    p = Policy(**body.model_dump())
+    db.add(p)
+    db.commit()
+    return RuleView.model_validate(p)
+
+
+@app.put(V + "/policies/{id}")
+def edit_rule(id: UUID, body: Rule, db: DB) -> RuleView:
+    p = db.get(Policy, id, with_for_update=True)
+    if not p:
+        raise HTTPException(404, "Policy not found")
+    if p.version != body.version or p.code != body.code:
+        raise HTTPException(409, "Code or version conflict")
+    for k, v in body.model_dump().items():
+        setattr(p, k, v)
+    p.version += 1
+    db.commit()
+    return RuleView.model_validate(p)
+
+
+@app.post(V + "/contracts/{contract_id}/analyze")
+def run_analysis(contract_id: UUID, db: DB) -> Detail:
+    analyze(db, draft(db, contract_id))
+    db.commit()
+    return detail(contract_id, db)
+
+
+@app.get(V + "/findings")
+def findings(
+    db: DB,
+    page: Paging,
+    contract_id: UUID | None = None,
+    status: Status | None = None,
+    category: Category | None = None,
+    severity: Severity | None = None,
+) -> Page[Issue]:
+    stmt = select(Finding).order_by(Finding.created_at.desc(), Finding.id)
+    for field, value in [
+        (Finding.contract_id, contract_id),
+        (Finding.category, category),
+        (Finding.severity, severity),
+        (Finding.status, status),
+    ]:
+        if value:
+            stmt = stmt.where(field == value)
+    return page.read(db, stmt, Issue)
+
+
+@app.get(V + "/findings/{finding_id}")
+def issue(finding_id: UUID, db: DB) -> Issue:
+    f = db.get(Finding, finding_id)
+    if not f:
+        raise HTTPException(404, "Finding not found")
+    return Issue.model_validate(f)
