@@ -3,6 +3,10 @@ import { ClerkProvider } from "@clerk/react";
 import { BrowserRouter } from "react-router-dom";
 import App from "./App";
 import "./style.css";
+import { applyTheme, type Theme } from "./theme";
+try {
+  applyTheme((localStorage.getItem("arce-appearance") as Theme) || "dark");
+} catch {}
 const publishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 createRoot(document.getElementById("root")!).render(
   publishableKey?.startsWith("pk_") ? (

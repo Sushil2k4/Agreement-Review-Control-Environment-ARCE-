@@ -126,10 +126,13 @@ function Membership({ children }: { children: ReactNode }) {
 export function Account() {
   const user = useMember();
   return (
-    <span>
-      {user?.full_name} · {user?.role}
+    <div className="account">
       <UserButton />
-    </span>
+      <div>
+        {user?.full_name}
+        <small>{user?.role.replaceAll("_", " ")}</small>
+      </div>
+    </div>
   );
 }
 function Roles() {
