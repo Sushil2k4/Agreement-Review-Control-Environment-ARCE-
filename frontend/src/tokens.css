@@ -1,0 +1,91 @@
+@import "@fontsource-variable/manrope/index.css";
+:root {
+  color-scheme: dark;
+  --bg: #101013;
+  --nav: #141417;
+  --panel: #1a1a1e;
+  --raised: #232328;
+  --glass: #242329ed;
+  --field: #131317;
+  --ink: #f6f2ee;
+  --muted: #b5b1af;
+  --fine: #a6a3a4;
+  --line: #ffffff18;
+  --edge: #ffffff32;
+  --accent: #f0c18c;
+  --wash: #d79d5e1a;
+  --action: linear-gradient(115deg, #f8dbaf, #e8b277);
+  --on: #281805;
+  --high: #ff968c;
+  --critical: #ff8298;
+  --medium: #f2c477;
+  --low: #80c6f7;
+  --success: #71d8b3;
+  --info: #a7b8fa;
+  --shadow: 0 10px 24px #0002, inset 0 1px #ffffff06;
+  --lift: 0 24px 80px #0007;
+  --ambient: #94613e20;
+  --radius: 16px;
+  --control: 9px;
+  --gap: 18px;
+  --pad: clamp(18px, 2.4vw, 42px);
+  --rail: 228px;
+  --fast: 140ms;
+  --mid: 230ms;
+  --slow: 430ms;
+  --ease: cubic-bezier(0.2, 0.72, 0.2, 1);
+  --focus: 3px solid var(--accent);
+  --bar: 5;
+  --overlay: 20;
+  --mono: ui-monospace, Consolas, monospace;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f4f1ec;
+  --nav: #faf8f4;
+  --panel: #fffefa;
+  --raised: #f3efe9;
+  --glass: #fffdf8ed;
+  --field: #fff;
+  --ink: #242126;
+  --muted: #655f5a;
+  --fine: #70685f;
+  --line: #39271720;
+  --edge: #3927174a;
+  --accent: #884817;
+  --wash: #aa642317;
+  --action: linear-gradient(115deg, #874716, #693913);
+  --on: white;
+  --high: #ad3632;
+  --critical: #a9244f;
+  --medium: #89550a;
+  --low: #175783;
+  --success: #116647;
+  --info: #434b99;
+  --shadow: 0 5px 16px #50321a08, inset 0 1px #fff;
+  --lift: 0 22px 60px #301c162b;
+  --ambient: #c4843921;
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes scan {
+  from {
+    transform: translateX(-105%);
+  }
+  to {
+    transform: translateX(330%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
