@@ -1,0 +1,2 @@
+# Verification
+Use isolated SQLite transactions for HTTPX and pytest regression tests. Cover extraction, invalid files, provenance, rule boundaries, conflicts and review invariants. Verify actual migrations and seeded workflows separately on Compose PostgreSQL. Run Vitest with Testing Library for rendering and validation plus strict compilation. Evaluate fixed positive and negative retrieval and rule fixtures separately from simulated provider output. Report counts and denominators. No generalization to legal accuracy.
