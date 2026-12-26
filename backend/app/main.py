@@ -17,6 +17,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth import Admin, Writer, current, router
+from app.comparison import Report, compare
 from app.db import (
     Clause,
     Contract,
@@ -396,6 +397,11 @@ def replace(
 @protected.get(V + "/audit/verify")
 def verify_history(user: Admin, db: DB) -> Verification:
     return verify(db)
+
+
+@protected.get(V + "/contracts/{contract_id}/versions/{number}/compare")
+def comparison(contract_id: UUID, number: int, db: DB) -> Report:
+    return compare(db, contract_id, number)
 
 
 app.include_router(protected)

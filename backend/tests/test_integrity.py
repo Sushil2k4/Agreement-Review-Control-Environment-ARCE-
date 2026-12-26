@@ -96,3 +96,8 @@ def test_lifecycle(client):
         == 200
     )
     assert client.get("audit/verify").json()["valid"]
+
+    report = client.get(path + "/versions/2/compare").json()
+    assert report["changes"][0]["outcome"] == "MODIFIED"
+    assert report["affected"] and report["new"] and report["resolved"]
+    assert any(x["status"] == "OVERRIDDEN" for x in report["previous"])
