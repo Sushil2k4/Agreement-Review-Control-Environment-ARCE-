@@ -1,0 +1,11 @@
+# Document snapshots
+
+Keep the original multi-attachment workflow for draft v1. The first upload creates a version. Attachments are append-only. Analysis seals the input. POST /api/v1/contracts/{id}/versions?base=N takes a complete replacement file and creates N+1 under a contract row lock. A stale base or a previously stored global SHA-256 digest returns 409. Failed extraction or audit persistence rolls back the transaction. No historical decision is copied forward. The API refuses review attempts against older versions. Reviewed means all flags have dispositions.
+
+Each attachment has a UUID storage reference, original display basename, server digest, MIME type, byte size, upload identity and timestamp. The bytes are stored as a deferred binary column in PostgreSQL and are never rendered directly. Processing is synchronous. Only successful uploads become visible. Version status progresses from DRAFT to NO_FLAGS or AWAITING_REVIEW and then REVIEWED. Raw files and authenticated uploader data cannot be reconstructed for old v1 attachments. Backfill groups them under their original contract.
+
+GET /contracts/{id}/versions lists snapshots. Filter clauses, versions or findings by version_id. Direct finding IDs remain stable. The register and dashboard count current results. Audit history spans revisions. Use GET /contracts/{id}/versions/{number}/compare for adjacent versions.
+
+Match within category using Jaccard similarity of case-folded word sets, plus 0.10 for equal explicit section numbers. Normalized exact matches rank first. Require mutual best matches and a margin of at least .05. MATCH_THRESHOLD defaults to .42. Display scores cap at 1. Only identical original strings are UNCHANGED. Repeated near ties become UNMATCHED. A category change may yield a removal and addition. To bound memory, synchronous comparison rejects more than 250,000 possible pairs.
+
+All active policies run again. The impact list includes policies linked to changed categories, conservative date checks and changed detections. Compare multisets of policy revision, description, method and observed language. A wording change can remove an old detection and create a new one even if the underlying issue persists. No automatic remediation or legal conclusion follows.
