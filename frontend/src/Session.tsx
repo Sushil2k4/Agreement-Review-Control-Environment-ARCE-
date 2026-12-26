@@ -9,7 +9,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { SignIn, SignUp, UserButton, useAuth } from "@clerk/react";
 import { Navigate, useLocation } from "react-router-dom";
 import { z } from "zod";
-import { connectSession, request, useRead, useWrite } from "./api";
+import { ApiError, connectSession, request, useRead, useWrite } from "./api";
 import { Verify } from "./Versions";
 
 const profile = z.object({
@@ -100,6 +100,7 @@ function Authenticated({ children }: { children: ReactNode }) {
   );
 }
 function Membership({ children }: { children: ReactNode }) {
+  const { userId } = useAuth();
   const me = useRead("auth/me", profile);
   if (me.isPending) return <main role="status">Checking access…</main>;
   if (me.error)
@@ -110,6 +111,12 @@ function Membership({ children }: { children: ReactNode }) {
             Workspace access <UserButton />
           </h2>
           <p role="alert">{me.error.message}</p>
+          {me.error instanceof ApiError && me.error.status === 403 && (
+            <article>
+              Signed in to Clerk. Share this user ID with your workspace
+              administrator to request access.<small>{userId}</small>
+            </article>
+          )}
           <button onClick={() => me.refetch()}>Retry</button>
         </section>
       </main>

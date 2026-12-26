@@ -85,6 +85,14 @@ def token(key=private, **claims):
     )
 
 
+def test_issuance_clock_difference_does_not_extend_expiry(client, verified):
+    now = int(time.time())
+    client.headers["Authorization"] = token(iat=now + 2)
+    assert client.get("auth/me").status_code == 200
+    client.headers["Authorization"] = token(exp=now - 1)
+    assert client.get("auth/me").status_code == 401
+
+
 def test_valid(client, verified):
     client.headers["Authorization"] = token(role="READ_ONLY")
     response = client.get("auth/me")
@@ -207,3 +215,45 @@ def test_removed(client):
     for name in ("auth/login", "auth/logout", "auth/register", "auth/reset"):
         assert client.post(name, json={}).status_code == 404
     assert client.delete("audit/" + str(uuid4())).status_code in (404, 405)
+
+
+def test_cookie_and_header_confusion(client, verified):
+    client.headers.pop("Authorization")
+    client.cookies.set("__session", token().split()[1])
+    assert client.get("contracts").status_code == 401
+    assert (
+        client.get(
+            "contracts",
+            headers=[("Authorization", token()), ("Authorization", token())],
+        ).status_code
+        == 401
+    )
+    assert client.get("openapi.json").status_code == 401
+    assert client.get("ready").status_code == 200
+    verified.sessions.get.assert_not_called()
+
+
+def test_bootstrap_once(client):
+    from sqlalchemy import select
+
+    for db in app.dependency_overrides[session]():
+        existing = db.scalar(select(User))
+        existing.clerk_user_id = None
+        db.commit()
+        linked = bootstrap(
+            db, Link(clerk_user_id="user_operator", internal_id=existing.id)
+        )
+        assert linked.id == existing.id and linked.role == "ADMIN"
+        db.commit()
+        with pytest.raises(HTTPException):
+            bootstrap(db, Link(clerk_user_id="user_second"))
+
+
+def test_spoofed_role(client, verified):
+    client.headers["Authorization"] = token(
+        sub="user_stranger", role="ADMIN", email="admin@arce.test"
+    )
+    verified.sessions.get.return_value.user_id = "user_stranger"
+    verified.users.get.return_value.id = "user_stranger"
+    verified.users.get.return_value.email_addresses[0].email_address = "admin@arce.test"
+    assert client.get("users").status_code == 403

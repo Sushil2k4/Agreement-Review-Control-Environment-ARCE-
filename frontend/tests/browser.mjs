@@ -40,13 +40,24 @@ try {
     console.log("Authenticated", role);
   }
   async function logout() {
+    const prior = await page.evaluate(() => window.Clerk.session.getToken());
     await clerk.signOut({ page });
+    const revoked = await page.request.get(root + "/api/v1/auth/me", {
+      headers: { Authorization: "Bearer " + prior },
+    });
+    assert.equal(
+      revoked.status(),
+      401,
+      "Clerk sign-out must revoke outstanding credentials",
+    );
     await page.goto(root);
     await page.waitForURL(/\/sign-in/);
   }
   await login("admin");
   await page.getByRole("link", { name: "Access", exact: true }).click();
   await page.getByText(/Verified \d+ events/).waitFor();
+  await page.getByText("Members", { exact: true }).waitFor();
+  await page.locator("article").first().waitFor();
   for (const role of ["REVIEWER", "READER"]) {
     const id = process.env["CLERK_TEST_" + role + "_ID"];
     assert(id, "Set test subject IDs");

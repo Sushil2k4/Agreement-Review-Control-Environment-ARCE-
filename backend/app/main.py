@@ -57,7 +57,10 @@ from app.services.audit_verification import Verification, verify
 
 app = FastAPI(
     title="ARCE",
-    version="2.0",
+    version="2.1",
+    openapi_url=None,
+    docs_url=None,
+    redoc_url=None,
     responses={
         i: {"model": Error} for i in (401, 403, 404, 409, 413, 415, 422, 429, 503)
     },
@@ -431,6 +434,11 @@ def passage(id: UUID, db: DB) -> Segment:
     if not x:
         raise HTTPException(404, "Clause not found")
     return Segment.model_validate(x)
+
+
+@protected.get(V + "/openapi.json", include_in_schema=False)
+def schema(user: Admin) -> dict:
+    return app.openapi()
 
 
 app.include_router(protected)
