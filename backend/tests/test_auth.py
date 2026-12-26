@@ -257,3 +257,25 @@ def test_spoofed_role(client, verified):
     verified.users.get.return_value.id = "user_stranger"
     verified.users.get.return_value.email_addresses[0].email_address = "admin@arce.test"
     assert client.get("users").status_code == 403
+
+
+def test_admission_chain(client):
+    member = {"clerk_user_id": "user_fresh"}
+    uri = "users/" + client.post("users", json=member).json()["id"]
+    assert client.post("users", json=member).status_code == 409
+    for active in [True, False, True]:
+        assert (
+            client.put(uri, json={"role": "REVIEWER", "is_active": active}).status_code
+            == 200
+        )
+        client.headers["Authorization"] = "Bearer user_fresh"
+        assert client.get("users/history").status_code == 403
+        assert client.get("contracts").status_code == (200 if active else 403)
+        client.headers["Authorization"] = "Bearer user_admin"
+    events = client.get("users/history").json()
+    assert len(events) == 4 and all(
+        "users/" + e["member_id"] == uri and e["actor_id"] != e["member_id"]
+        for e in events
+    )
+    assert client.get("overview").json()["activity"] == []
+    assert client.get("audit/verify").json()["valid"]

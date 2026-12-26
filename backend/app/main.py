@@ -320,7 +320,13 @@ def overview(db: DB) -> Overview:
         high=db.scalar(select(func.count()).where(pending, Finding.severity == "High")),
         recent=contracts(db, Window(5), "", "REVIEWED").items,
         activity=Window(6)
-        .read(db, select(Event).order_by(Event.sequence.desc()), Activity)
+        .read(
+            db,
+            select(Event)
+            .where(Event.contract_id.is_not(None))
+            .order_by(Event.sequence.desc()),
+            Activity,
+        )
         .items,
     )
 
