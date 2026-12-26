@@ -1,4 +1,4 @@
-﻿import { chromium } from "playwright";
+import { chromium } from "playwright";
 import { mkdir, readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 await mkdir("../.local", { recursive: true });
@@ -13,7 +13,24 @@ try {
   page.setDefaultTimeout(12000);
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
+  const password =
+    process.env.DEMO_PASSWORD ||
+    (await readFile("../.env", "utf8"))
+      .match(/^DEMO_PASSWORD=(.+)$/m)?.[1]
+      ?.trim();
+  assert(password);
+  async function login(account) {
+    await page.getByLabel("Email").fill(account + "@arce.test");
+    await page.getByLabel("Password").fill(password);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.getByText("Review queue").waitFor();
+  }
   await page.goto(root);
+  await login("reviewer");
+  assert.equal(
+    await page.getByRole("link", { name: "Access", exact: true }).count(),
+    0,
+  );
   await page.getByText("Review queue").waitFor();
   await page.screenshot({ path: "../.local/dashboard.png" });
   await page.getByRole("link", { name: "New agreement" }).click();
@@ -39,7 +56,7 @@ try {
     .locator("article small")
     .filter({ hasText: "3 · Payment Terms" })
     .waitFor();
-  await page.getByLabel("Reviewer ID").fill("Demo reviewer");
+
   await page.getByRole("combobox").selectOption("OVERRIDDEN");
   await page
     .getByLabel("Justification", { exact: false })
@@ -48,14 +65,49 @@ try {
   await page.getByText("Decision recorded", { exact: false }).waitFor();
   await page.reload();
   await page.getByText("Fictional pilot exception for testing only").waitFor();
-  await page.getByText("reviewed", { exact: true }).waitFor();
+  await page.locator(".meta").getByText("reviewed", { exact: true }).waitFor();
   await page.screenshot({ path: "../.local/workspace.png", fullPage: true });
+  const original = page.url();
+  await page.getByText("Upload new version").click();
+  await page
+    .locator("input[type=file]")
+    .setInputFiles({
+      name: "revised.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from(
+        buffer.toString().replace("12 calendar", "18 calendar"),
+      ),
+    });
+  await page.getByRole("button", { name: "Upload and analyze" }).click();
+  await page.getByText("Compare v1 → v2").waitFor();
+  await page.getByText("modified", { exact: true }).waitFor();
+  await page
+    .getByText("Current snapshot · v2", { exact: false })
+    .first()
+    .waitFor();
+  await page.screenshot({ path: "../.local/diff.png", fullPage: true });
+  await page.goto(original);
+  await page.getByText("Historical outcome · OVERRIDDEN").waitFor();
+  assert.equal(
+    await page.getByRole("button", { name: "Record decision" }).count(),
+    0,
+  );
   await page.setViewportSize({ width: 390, height: 844 });
   assert(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   );
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.getByText("Sign out").click();
+  await login("reader");
+  assert.equal(await page.getByText("New agreement").count(), 0);
+  await page.getByText("Sign out").click();
+  await login("admin");
+  await page.getByRole("link", { name: "Access", exact: true }).click();
+  await page.getByText(/Verified \d+ events/).waitFor();
+  await page.getByText("Sign out").click();
+  await page.getByLabel("Email").waitFor();
   assert.deepEqual(errors, []);
   console.log(
     "PASS upload, analysis, evidence, override, reload, audit and mobile width",

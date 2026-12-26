@@ -373,3 +373,35 @@ h3 {
     grid-template-columns: 1fr 1fr;
   }
 }
+
+summary:hover {
+  background: #f3f7fc;
+}
+.plus,
+.minus {
+  padding: 12px;
+  min-width: 0;
+}
+.plus,
+.ADDED {
+  background: #ecf7f1;
+}
+.minus,
+.REMOVED {
+  background: #fff1f0;
+}
+.MODIFIED {
+  background: #fff3d9;
+}
+nav button {
+  padding: 4px 9px;
+}
+nav span {
+  font-size: 11px;
+}
+details > summary:focus-visible,
+a:focus-visible,
+button:focus-visible {
+  outline: 2px solid #508ec7;
+  outline-offset: -2px;
+}

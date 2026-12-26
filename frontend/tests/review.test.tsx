@@ -9,6 +9,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 const f: Issue = {
+  version_id: "version",
   id: "id",
   status: "PENDING",
   category: "Termination",
@@ -59,4 +60,20 @@ it("propagates server errors", async () => {
       ),
   );
   await expect(request("findings/id", issue)).rejects.toThrow("Conflict");
+});
+
+it("locks terminal decisions", () => {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <Decision f={{ ...f, status: "ACCEPTED" }} />
+    </QueryClientProvider>,
+  );
+  expect(screen.queryByRole("button")).toBeNull();
+  screen.getByText(/Decision recorded/);
+});
+it("sends an explicit CSRF guard for multipart uploads", async () => {
+  const send = vi.fn().mockResolvedValue(new Response(JSON.stringify(f)));
+  vi.stubGlobal("fetch", send);
+  await request("documents", issue, new FormData());
+  expect(send.mock.calls[0][1].headers["X-ARCE"]).toBe("1");
 });

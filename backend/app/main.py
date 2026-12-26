@@ -374,12 +374,17 @@ def history(contract_id: UUID, page: Paging, db: DB) -> Page[Activity]:
 
 
 @protected.get(V + "/contracts/{contract_id}/versions")
-def versions(contract_id: UUID, db: DB, page: Paging) -> Page[VersionView]:
+def versions(
+    contract_id: UUID, db: DB, page: Paging, version_id: UUID | None = None
+) -> Page[VersionView]:
     get_contract(db, contract_id)
     result = page.read(
         db,
         select(Version)
-        .where(Version.contract_id == contract_id)
+        .where(
+            Version.contract_id == contract_id,
+            Version.id == version_id if version_id else True,
+        )
         .order_by(Version.number.desc()),
         VersionView,
     )
@@ -418,6 +423,14 @@ def verify_history(user: Admin, db: DB) -> Verification:
 @protected.get(V + "/contracts/{contract_id}/versions/{number}/compare")
 def comparison(contract_id: UUID, number: int, db: DB) -> Report:
     return compare(db, contract_id, number)
+
+
+@protected.get(V + "/clauses/{id}")
+def passage(id: UUID, db: DB) -> Segment:
+    x = db.get(Clause, id)
+    if not x:
+        raise HTTPException(404, "Clause not found")
+    return Segment.model_validate(x)
 
 
 app.include_router(protected)

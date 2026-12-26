@@ -68,6 +68,7 @@ export function Account() {
     </span>
   );
 }
+import { Verify } from "./Versions";
 export function Users() {
   const me = useMember();
   const users = useRead("users", profile.array());
@@ -78,6 +79,7 @@ export function Users() {
   return (
     <>
       <h1>Workspace access</h1>
+      <Verify />
       <section>
         <h2>New member</h2>
         <form

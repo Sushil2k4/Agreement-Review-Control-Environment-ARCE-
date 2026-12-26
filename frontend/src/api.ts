@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 export const agreement = z.object({
+  revision: z.number(),
   id: z.string(),
   name: z.string(),
   title: z.string().nullable(),
@@ -17,6 +18,7 @@ export const agreement = z.object({
     .optional(),
 });
 export const issue = z.object({
+  version_id: z.string(),
   id: z.string(),
   contract_id: z.string(),
   description: z.string(),
@@ -31,6 +33,7 @@ export const issue = z.object({
   evidence: z.string(),
 });
 export const clause = z.object({
+  version_id: z.string(),
   id: z.string(),
   document_id: z.string(),
   section: z.string(),
@@ -53,6 +56,9 @@ export const policy = z.object({
   version: z.number(),
 });
 export const event = z.object({
+  sequence: z.number(),
+  actor_id: z.string().nullable(),
+  event_hash: z.string(),
   id: z.string(),
   created_at: z.string(),
   actor: z.string(),
