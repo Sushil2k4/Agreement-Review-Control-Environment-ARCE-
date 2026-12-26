@@ -53,11 +53,15 @@ def test_atomic(client, monkeypatch):
 def test_lifecycle(client):
     for db in app.dependency_overrides[session]():
         seed(db)
-    credentials = dict(email="tester@arce.test", password="Fixture member password")
-    user = client.post(
-        "users", json=dict(**credentials, role="REVIEWER", full_name="Test")
-    ).json()
-    assert client.post("auth/login", json=credentials).status_code == 200
+    user = client.post("users", json={"clerk_user_id": "user_tester"}).json()
+    assert user["role"] == "READ_ONLY"
+    assert (
+        client.put(
+            "users/" + user["id"], json=dict(role="REVIEWER", is_active=True)
+        ).status_code
+        == 200
+    )
+    client.headers["Authorization"] = "Bearer user_tester"
     path = "contracts/" + client.post("contracts", json={"name": "Cloud"}).json()["id"]
     doc = b"Termination on 7 days written notice"
     assert (
@@ -92,13 +96,7 @@ def test_lifecycle(client):
         current["status"] == "PENDING" and current["version_id"] != first["version_id"]
     )
     assert client.get(url).json()["status"] == "OVERRIDDEN"
-    assert (
-        client.post(
-            "auth/login",
-            json={"email": "admin@arce.test", "password": "Fixture only passphrase"},
-        ).status_code
-        == 200
-    )
+    client.headers["Authorization"] = "Bearer user_admin"
     assert client.get("audit/verify").json()["valid"]
 
     report = client.get(path + "/versions/2/compare").json()

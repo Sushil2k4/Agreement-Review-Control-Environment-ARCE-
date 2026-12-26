@@ -31,14 +31,13 @@ def start() -> None:
         )
         db.execute("GRANT USAGE ON SCHEMA public TO arce_runtime")
         db.execute(
-            "GRANT SELECT,INSERT ON contracts,contract_documents,document_versions,clauses,findings,review_events,users,policy_rules,login_sessions TO arce_runtime"
+            "GRANT SELECT,INSERT ON contracts,contract_documents,document_versions,clauses,findings,review_events,users,policy_rules TO arce_runtime"
         )
         db.execute("GRANT UPDATE ON contracts,policy_rules,users TO arce_runtime")
         db.execute("GRANT UPDATE(status,snapshot) ON document_versions TO arce_runtime")
         db.execute("GRANT UPDATE(status) ON findings TO arce_runtime")
         db.execute("GRANT SELECT,UPDATE ON audit_head TO arce_runtime")
-        db.execute("GRANT DELETE ON login_sessions TO arce_runtime")
-    os.environ.pop("DEMO_PASSWORD", None)
+
     os.environ["DATABASE_URL"] = owner.set(
         username=role, password=password
     ).render_as_string(hide_password=False)

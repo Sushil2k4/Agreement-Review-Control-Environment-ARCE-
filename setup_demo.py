@@ -9,7 +9,7 @@ def configure(env: Path) -> None:
         env.touch(mode=0o600)
     lines = env.read_text("utf-8-sig").splitlines()
     changed = False
-    for key in ("POSTGRES_PASSWORD", "SESSION_KEY", "DEMO_PASSWORD"):
+    for key in ("POSTGRES_PASSWORD",):
         entries = [
             i for i, line in enumerate(lines) if line.partition("=")[0].strip() == key
         ]

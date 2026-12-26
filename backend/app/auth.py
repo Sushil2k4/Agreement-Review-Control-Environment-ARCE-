@@ -1,53 +1,20 @@
-import hmac
-import os
-import secrets
-from datetime import timedelta
+"""ARCE authorization. Never derive internal roles from external claims."""
+
 from typing import Annotated, Literal
 from uuid import UUID
 
-from argon2 import PasswordHasher
-from argon2.exceptions import VerificationError
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
-from sqlalchemy import delete, select
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db import LoginSession, User, now, session
+from app.db import User, session
+from app.identity import SUBJECT, Identity, authenticate, directory
 from app.schemas import Record
 
 router = APIRouter(prefix="/api/v1")
 DB = Annotated[Session, Depends(session)]
 Role = Literal["ADMIN", "REVIEWER", "READ_ONLY"]
-hasher = PasswordHasher()
-dummy = hasher.hash(secrets.token_hex())
-key = os.environ["SESSION_KEY"].encode()
-if len(key) < 32:
-    raise RuntimeError("SESSION_KEY requires 32 bytes")
-secure = os.getenv("COOKIE_SECURE", "1") != "0"
-cookie = "__Host-arce" if secure else "arce"
-ttl = 1800
-
-
-class Login(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    email: str = Field(max_length=254)
-    password: SecretStr = Field(min_length=1, max_length=256)
-
-    @field_validator("email")
-    @classmethod
-    def normalize(cls, v: str) -> str:
-        import re
-
-        v = v.strip().lower()
-        if not re.fullmatch(r"[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z]{2,}", v):
-            raise ValueError("Invalid email")
-        return v
-
-
-class NewUser(Login):
-    full_name: str = Field(min_length=1, max_length=120, pattern=r"\S")
-    role: Role
-    password: SecretStr = Field(min_length=14, max_length=256)
 
 
 class Profile(Record):
@@ -55,46 +22,36 @@ class Profile(Record):
     full_name: str
     role: Role
     is_active: bool
+    clerk_user_id: str | None
 
 
 class Access(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     is_active: bool
     role: Role
 
 
-def csrf(request: Request) -> None:
-    if request.method not in ("GET", "HEAD") and (
-        request.headers.get("X-ARCE") != "1"
-        or request.headers.get("sec-fetch-site", "same-origin")
-        not in ("same-origin", "none")
-    ):
-        raise HTTPException(403, "Same-origin request required")
+class Link(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    clerk_user_id: str = Field(pattern="^" + SUBJECT + "$")
+    internal_id: UUID | None = None
 
 
-def fingerprint(raw: str) -> str:
-    return hmac.digest(key, raw.encode(), "sha256").hex()
-
-
-def current(request: Request, db: DB) -> User:
-    raw = request.cookies.get(cookie)
-    if not raw:
-        raise HTTPException(401, "Sign in required")
-    user = db.scalar(
-        select(User)
-        .join(LoginSession)
-        .where(
-            LoginSession.fingerprint == fingerprint(raw),
-            LoginSession.expires > now(),
-            User.is_active,
-        )
-    )
-    if not user:
-        raise HTTPException(401, "Session expired")
-    csrf(request)
+def current(identity: Annotated[Identity, Depends(authenticate)], db: DB) -> User:
+    user = db.scalar(select(User).where(User.clerk_user_id == identity.subject))
+    if not user or not user.is_active:
+        raise HTTPException(403, "Workspace membership required")
     return user
 
 
 Member = Annotated[User, Depends(current)]
+
+
+def workspace(user: Member) -> User:
+    # All three active roles share this deployment's agreement collection.
+    if user.role not in ("ADMIN", "REVIEWER", "READ_ONLY"):
+        raise HTTPException(403, "Membership denied")
+    return user
 
 
 def writer(user: Member) -> User:
@@ -113,62 +70,9 @@ Writer = Annotated[User, Depends(writer)]
 Admin = Annotated[User, Depends(admin)]
 
 
-@router.post("/auth/login")
-def login(body: Login, request: Request, response: Response, db: DB) -> Profile:
-    csrf(request)
-    user = db.scalar(select(User).where(User.email == body.email))
-    try:
-        valid = hasher.verify(
-            user.password_hash if user else dummy, body.password.get_secret_value()
-        )
-    except VerificationError:
-        valid = False
-    if not valid or not user or not user.is_active:
-        raise HTTPException(401, "Invalid credentials")
-    raw = secrets.token_urlsafe(32)
-    db.execute(
-        delete(LoginSession).where(
-            (LoginSession.expires <= now())
-            | (LoginSession.fingerprint == fingerprint(request.cookies.get(cookie, "")))
-        )
-    )
-    db.add(
-        LoginSession(
-            user_id=user.id,
-            fingerprint=fingerprint(raw),
-            expires=now() + timedelta(seconds=ttl),
-        )
-    )
-    db.commit()
-    response.set_cookie(
-        cookie,
-        raw,
-        max_age=ttl,
-        httponly=True,
-        secure=secure,
-        samesite="strict",
-        path="/",
-    )
-    return Profile.model_validate(user)
-
-
 @router.get("/auth/me")
 def me(user: Member) -> Profile:
     return Profile.model_validate(user)
-
-
-@router.post("/auth/logout")
-def logout(
-    user: Member, request: Request, response: Response, db: DB
-) -> dict[str, bool]:
-    db.execute(
-        delete(LoginSession).where(
-            LoginSession.fingerprint == fingerprint(request.cookies[cookie])
-        )
-    )
-    db.commit()
-    response.delete_cookie(cookie, secure=secure, httponly=True, samesite="strict")
-    return {"ok": True}
 
 
 @router.get("/users")
@@ -178,17 +82,38 @@ def users(actor: Admin, db: DB) -> list[Profile]:
     ]
 
 
-@router.post("/users", status_code=201)
-def create_user(actor: Admin, body: NewUser, db: DB) -> Profile:
-    if "\x00" in body.full_name:
-        raise HTTPException(422, "Invalid name")
-    u = User(
-        email=body.email,
-        full_name=body.full_name.strip(),
-        role=body.role,
-        password_hash=hasher.hash(body.password.get_secret_value()),
-    )
+def bind(db: Session, body: Link, *, bootstrap: bool = False) -> User:
+    try:
+        identity = directory(body.clerk_user_id)
+    except HTTPException as error:
+        if error.status_code == 401:
+            raise HTTPException(422, "Clerk account unavailable") from None
+        raise
+    if db.scalar(select(User.id).where(User.clerk_user_id == identity.subject)):
+        raise HTTPException(409, "Already linked")
+    if body.internal_id:
+        u = db.get(User, body.internal_id, with_for_update=True)
+        if not u or not u.is_active or u.clerk_user_id:
+            raise HTTPException(409, "Membership unavailable")
+        if (u.role == "ADMIN") != bootstrap:
+            raise HTTPException(403, "Invalid link target")
+    else:
+        u = User(role="ADMIN" if bootstrap else "READ_ONLY")
+    if db.scalar(
+        select(User.id).where(User.email == identity.email, User.id != body.internal_id)
+    ):
+        raise HTTPException(409, "Contact already assigned. Check the internal UUID.")
+    u.clerk_user_id = identity.subject
+    u.email = identity.email
+    u.full_name = identity.name
     db.add(u)
+    db.flush()
+    return u
+
+
+@router.post("/users", status_code=201)
+def admit(actor: Admin, body: Link, db: DB) -> Profile:
+    u = bind(db, body)
     db.commit()
     return Profile.model_validate(u)
 
@@ -200,29 +125,8 @@ def access(actor: Admin, id: UUID, body: Access, db: DB) -> Profile:
     u = db.get(User, id, with_for_update=True)
     if not u:
         raise HTTPException(404, "User not found")
+    if not u.clerk_user_id and body.role != u.role:
+        raise HTTPException(409, "Link the identity first")
     u.is_active, u.role = body.is_active, body.role
-    db.execute(delete(LoginSession).where(LoginSession.user_id == id))
     db.commit()
     return Profile.model_validate(u)
-
-
-def demo_users(db: Session) -> None:
-    password = os.getenv("DEMO_PASSWORD")
-    if not password or db.scalar(select(User.id).limit(1)):
-        return
-    if len(password) < 14:
-        raise RuntimeError("Demo password too short")
-    for name, role in [
-        ("admin", "ADMIN"),
-        ("reviewer", "REVIEWER"),
-        ("reader", "READ_ONLY"),
-    ]:
-        db.add(
-            User(
-                email=name + "@arce.test",
-                role=role,
-                full_name="Demo " + name,
-                password_hash=hasher.hash(password),
-            )
-        )
-    db.commit()
