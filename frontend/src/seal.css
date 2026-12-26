@@ -1,0 +1,64 @@
+.seal {
+  position: relative;
+  isolation: isolate;
+  height: 100%;
+  min-height: 170px;
+  display: grid;
+  place-items: center;
+}
+.seal:before {
+  content: "";
+  position: absolute;
+  bottom: 4%;
+  width: 69%;
+  height: 21%;
+  background: radial-gradient(ellipse, #060403e0, transparent 68%);
+  filter: blur(10px);
+  z-index: -1;
+}
+.seal canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transition: opacity var(--mid);
+}
+.interactive canvas {
+  cursor: pointer;
+}
+.replica {
+  width: 54%;
+  max-width: 380px;
+  aspect-ratio: 1.14;
+  transform: rotateX(54deg) rotateZ(34deg);
+  transform-style: preserve-3d;
+  color: #f6c78b;
+}
+.replica i {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 8%;
+  background: linear-gradient(145deg, #565254, #201f22 52%, #151518);
+  border: 2px solid #b39671;
+  box-shadow:
+    6px 8px #191819,
+    8px 10px 1px #d69958,
+    16px 22px 15px #09080785;
+}
+.replica i:last-child {
+  transform: translate(-13%, -22%);
+  z-index: 2;
+}
+.replica i:nth-child(2) {
+  background: #d59756;
+}
+.replica i:first-child {
+  transform: translate(13%, 22%);
+  z-index: -1;
+}
+.replica svg {
+  width: 44%;
+  height: auto;
+}

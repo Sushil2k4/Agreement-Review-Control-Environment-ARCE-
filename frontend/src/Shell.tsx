@@ -185,7 +185,7 @@ export function Shell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", key);
   }, []);
   useEffect(() => {
-    window.scrollTo?.(0, 0);
+    if (window.scrollY) window.scrollTo(0, 0);
     document.title = current + " · ARCE";
   }, [pathname, current]);
   return (
