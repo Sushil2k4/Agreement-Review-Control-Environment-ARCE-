@@ -67,3 +67,15 @@ def test_roles(client, role):
     client.cookies.set("arce", token)
     assert client.get("contracts").status_code == 401
     assert client.post("auth/login", json=credentials).status_code == 401
+
+
+def test_expired_session(client):
+    from datetime import timedelta
+
+    from app.db import LoginSession, now
+
+    for db in app.dependency_overrides[session]():
+        db.scalar(select(LoginSession)).expires = now() - timedelta(minutes=1)
+        db.commit()
+    assert client.get("auth/me").status_code == 401
+    assert client.get("overview").status_code == 401

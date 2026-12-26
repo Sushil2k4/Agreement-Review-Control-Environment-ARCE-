@@ -1,9 +1,29 @@
-"""Generate missing local configuration without exposing or rotating credentials."""
+"""Add missing demo settings without printing or rotating credentials."""
+
 from pathlib import Path
 import secrets
-env=Path(".env")
-existing={line.partition("=")[0]:line.partition("=")[2] for line in env.read_text("utf-8-sig").splitlines()} if env.exists() else {}
-for key in ("POSTGRES_PASSWORD","SESSION_KEY","DEMO_PASSWORD"):
- if not existing.get(key):existing[key]=secrets.token_hex(32)
-if not env.exists():env.touch(mode=0o600)
-env.write_text("\n".join(k+"="+v if v else k for k,v in existing.items())+"\n",encoding="utf8")
+
+
+def configure(env: Path) -> None:
+    if not env.exists():
+        env.touch(mode=0o600)
+    lines = env.read_text("utf-8-sig").splitlines()
+    changed = False
+    for key in ("POSTGRES_PASSWORD", "SESSION_KEY", "DEMO_PASSWORD"):
+        entries = [
+            i for i, line in enumerate(lines) if line.partition("=")[0].strip() == key
+        ]
+        if entries and lines[entries[-1]].partition("=")[2].strip():
+            continue
+        setting = key + "=" + secrets.token_hex(32)
+        if entries:
+            lines[entries[-1]] = setting
+        else:
+            lines.append(setting)
+        changed = True
+    if changed:
+        env.write_text("\n".join(lines) + "\n", encoding="utf8")
+
+
+if __name__ == "__main__":
+    configure(Path(".env"))

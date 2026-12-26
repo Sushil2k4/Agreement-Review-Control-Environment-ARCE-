@@ -42,6 +42,8 @@ def diff(
     )
     if not 0 < floor <= 1:
         raise ValueError("Invalid MATCH_THRESHOLD")
+    if len(old) * len(new) > 250000:
+        raise HTTPException(413, "Too many clause pairs for synchronous comparison")
     left, right = map(lambda rows: [words(x) for x in rows], (old, new))
     candidates = defaultdict(list)
     reverse = defaultdict(list)

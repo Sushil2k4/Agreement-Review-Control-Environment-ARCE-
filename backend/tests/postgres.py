@@ -4,6 +4,7 @@ import os
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 
+import pymupdf
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -37,14 +38,33 @@ with TestClient(app, headers={"X-ARCE": "1"}) as client:
         "items"
     ]
 
+    second = (
+        base
+        + "contracts/"
+        + client.post(base + "contracts", json={"name": "PDF race"}).json()["id"]
+    )
+    pdf = pymupdf.open()
+    pdf.new_page().insert_text((50, 50), str(uuid4()))
+    assert (
+        client.post(
+            second + "/documents",
+            files={"file": ("test.pdf", pdf.tobytes(), "application/pdf")},
+        ).status_code
+        == 201
+    )
+    assert client.post(second + "/analyze").status_code == 200
+    other = client.get(base + "findings?contract_id=" + second.split("/")[-1]).json()[
+        "items"
+    ][0]
+
     def decide(f):
         return client.post(
             base + "findings/" + f["id"] + "/review", json={"status": "ACCEPTED"}
         ).status_code
 
     with ThreadPoolExecutor(4) as pool:
-        results = list(pool.map(decide, [rows[0], rows[0], rows[1], rows[2]]))
+        results = list(pool.map(decide, [rows[0], rows[0], rows[1], other]))
     assert sorted(results) == [200, 200, 200, 409], results
     after = client.get(base + "audit/verify").json()
-    assert after["valid"] and after["checked"] == before["checked"] + 4
+    assert after["valid"] and after["checked"] == before["checked"] + 5
     print("Concurrent decisions", results, after)

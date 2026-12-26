@@ -22,6 +22,10 @@ def start() -> None:
             db.execute(
                 "CREATE ROLE arce_runtime LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE"
             )
+        if db.execute(
+            "SELECT rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls FROM pg_roles WHERE rolname='arce_runtime'"
+        ).fetchone()[0]:
+            raise RuntimeError("Unexpected privileged runtime role")
         db.execute(
             sql.SQL("ALTER ROLE arce_runtime PASSWORD {}").format(sql.Literal(password))
         )
