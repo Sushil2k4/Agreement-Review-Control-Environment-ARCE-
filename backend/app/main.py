@@ -17,6 +17,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth import Admin, Writer, current, router
+from app.boundary import Boundary
 from app.comparison import Report, compare
 from app.db import (
     Clause,
@@ -57,8 +58,11 @@ from app.services.audit_verification import Verification, verify
 app = FastAPI(
     title="ARCE",
     version="2.0",
-    responses={i: {"model": Error} for i in (404, 409, 413, 415, 422)},
+    responses={
+        i: {"model": Error} for i in (401, 403, 404, 409, 413, 415, 422, 429, 503)
+    },
 )
+app.add_middleware(Boundary)
 app.include_router(router)
 protected = APIRouter(dependencies=[Depends(current)])
 V = "/api/v1"
@@ -115,7 +119,12 @@ def draft(db: Session, id: UUID) -> Contract:
 
 
 @app.get(V + "/health")
-def health(db: DB) -> dict[str, str]:
+def health() -> dict[str, str]:
+    return {"status": "ok"}
+
+
+@app.get(V + "/ready")
+def ready(db: DB) -> dict[str, str]:
     db.execute(select(1))
     return {"status": "ok"}
 
@@ -187,7 +196,12 @@ def detail(contract_id: UUID, db: DB) -> Detail:
 @protected.post(V + "/contracts/{contract_id}/documents", status_code=201)
 def upload(user: Writer, contract_id: UUID, file: UploadFile, db: DB) -> FileInfo:
     doc = ingest(
-        db, draft(db, contract_id), file.filename or "", file.file.read(LIMIT + 1), user
+        db,
+        draft(db, contract_id),
+        file.filename or "",
+        file.file.read(LIMIT + 1),
+        user,
+        file.content_type,
     )
     db.commit()
     return FileInfo.model_validate(doc)
@@ -388,7 +402,9 @@ def replace(
         raise HTTPException(409, "Analyze the latest draft or refresh before replacing")
     c.revision += 1
     c.title = c.effective = c.expiration = c.law = c.parties = None
-    ingest(db, c, file.filename or "", file.file.read(LIMIT + 1), user)
+    ingest(
+        db, c, file.filename or "", file.file.read(LIMIT + 1), user, file.content_type
+    )
     analyze(db, c, user)
     db.commit()
     return detail(contract_id, db)

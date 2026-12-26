@@ -7,4 +7,4 @@ ENV PATH="/project/backend/.venv/bin:$PATH" PYTHONDONTWRITEBYTECODE=1
 COPY backend/ ./
 COPY sample_data /project/sample_data
 USER 65534
-CMD ["sh","-c","alembic upgrade head && python -m app.seed && exec uvicorn app.main:app --host 0.0.0.0"]
+CMD ["sh","-c","alembic upgrade head && python -m app.seed && exec python -m app.serve"]

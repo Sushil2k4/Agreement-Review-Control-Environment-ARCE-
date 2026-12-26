@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
 from app.auth import hasher
+from app.boundary import buckets
 from app.db import Base, Chain, User, session
 from app.main import app
 
@@ -19,6 +20,7 @@ HASH = hasher.hash(TEST_PASSWORD)
 
 @pytest.fixture
 def client():
+    buckets.clear()
     engine = create_engine(
         "sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False}
     )

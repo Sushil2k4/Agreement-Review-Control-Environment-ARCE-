@@ -40,8 +40,12 @@ def test_atomic(client, monkeypatch):
         raise RuntimeError("Audit unavailable")
 
     monkeypatch.setattr("app.services.audit.digest", fail)
-    with pytest.raises(RuntimeError):
-        client.post("findings/" + f["id"] + "/review", json={"status": "ACCEPTED"})
+    assert (
+        client.post(
+            "findings/" + f["id"] + "/review", json={"status": "ACCEPTED"}
+        ).status_code
+        == 500
+    )
     assert client.get("findings/" + f["id"]).json()["status"] == "PENDING"
     assert client.get("audit/verify").json()["checked"] == 3
 

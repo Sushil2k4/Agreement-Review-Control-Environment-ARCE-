@@ -1,8 +1,13 @@
+import json
+import os
 import re
+import subprocess
+import sys
 from hashlib import sha256
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from uuid import uuid4
 
-import pymupdf
 from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -35,14 +40,30 @@ def parse(filename: str, data: bytes) -> list[str]:
         elif filename.lower().endswith(".pdf"):
             if not data.startswith(b"%PDF-"):
                 raise ValueError
-            with pymupdf.open(stream=data, filetype="pdf") as pdf:
-                if pdf.needs_pass or len(pdf) > 100 or pdf.is_repaired:
+            with TemporaryDirectory() as temp:
+                worker = subprocess.run(
+                    [
+                        sys.executable,
+                        "-I",
+                        str(Path(__file__).resolve().with_name("pdf_worker.py")),
+                    ],
+                    input=data,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.DEVNULL,
+                    timeout=10,
+                    check=True,
+                    cwd=temp,
+                    env={
+                        k: os.environ[k]
+                        for k in ("SYSTEMROOT", "WINDIR", "PATH")
+                        if k in os.environ
+                    },
+                )
+                pages = json.loads(worker.stdout)
+                if not isinstance(pages, list) or not all(
+                    isinstance(p, str) for p in pages
+                ):
                     raise ValueError
-                pages = []
-                for p in pdf:
-                    pages.append(p.get_text())
-                    if sum(map(len, pages)) > 1000000:
-                        raise ValueError
         else:
             raise HTTPException(415, "Only PDF and TXT are supported")
         if (
@@ -54,7 +75,7 @@ def parse(filename: str, data: bytes) -> list[str]:
         ):
             raise ValueError
         return pages
-    except (ValueError, RuntimeError, pymupdf.FileDataError):
+    except (ValueError, RuntimeError, subprocess.SubprocessError, OSError):
         raise HTTPException(
             422,
             "Unreadable input. Use UTF-8 text or a searchable PDF up to 100 pages and 1M characters.",
@@ -72,11 +93,22 @@ def sections(text: str) -> list[str]:
 
 
 def ingest(
-    db: Session, c: Contract, filename: str, data: bytes, user: User | None = None
+    db: Session,
+    c: Contract,
+    filename: str,
+    data: bytes,
+    user: User | None = None,
+    mime: str | None = None,
 ) -> Document:
     filename = re.split(r"[\\/]", filename)[-1]
     if "\x00" in filename or len(filename) > 255:
         raise HTTPException(422, "Invalid filename")
+    if user is not None:
+        expected = {".pdf": "application/pdf", ".txt": "text/plain"}.get(
+            Path(filename.lower()).suffix
+        )
+        if not expected or not mime or mime.split(";")[0].lower() != expected:
+            raise HTTPException(415, "MIME type and extension must match")
     pages = parse(filename, data)
     v = db.scalar(
         select(Version).where(Version.contract_id == c.id, Version.number == c.revision)
@@ -85,6 +117,11 @@ def ingest(
         v = Version(contract_id=c.id, number=c.revision)
         db.add(v)
         db.flush()
+    if (
+        len(list(db.scalars(select(Document.id).where(Document.version_id == v.id))))
+        >= 8
+    ):
+        raise HTTPException(413, "Maximum eight files per draft")
     if v.status != "DRAFT":
         raise HTTPException(409, "Version sealed")
     doc = Document(
