@@ -1,9 +1,11 @@
 from pathlib import Path
-from sqlalchemy.orm import Session
+
 from sqlalchemy import select
-from app.db import engine, Contract, Policy
-from app.rules import defaults, analyze
+from sqlalchemy.orm import Session
+
+from app.db import Contract, Policy, engine
 from app.ingestion import ingest
+from app.rules import analyze, defaults
 
 
 def seed(db: Session) -> None:

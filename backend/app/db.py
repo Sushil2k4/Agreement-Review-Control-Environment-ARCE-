@@ -1,10 +1,13 @@
 import os
 from datetime import datetime, timezone
-from uuid import UUID, uuid4
 from typing import Iterator
-from sqlalchemy import create_engine, ForeignKey, JSON, DateTime, CheckConstraint
+from uuid import UUID, uuid4
+
+from sqlalchemy import JSON, CheckConstraint, DateTime, ForeignKey, create_engine
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import DeclarativeBase, Mapped as M, mapped_column as col, Session
+from sqlalchemy.orm import DeclarativeBase, Session
+from sqlalchemy.orm import Mapped as M
+from sqlalchemy.orm import mapped_column as col
 
 engine = create_engine(os.environ["DATABASE_URL"], pool_pre_ping=True)
 

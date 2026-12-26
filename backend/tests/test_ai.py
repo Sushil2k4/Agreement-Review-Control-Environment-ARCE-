@@ -1,7 +1,7 @@
+from app.db import Clause
 from app.evaluate import evaluate
 from app.retrieval import assist
 from app.rules import defaults
-from app.db import Clause
 
 
 class Bad:

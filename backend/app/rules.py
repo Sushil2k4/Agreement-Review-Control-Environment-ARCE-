@@ -1,9 +1,12 @@
 import re
 from datetime import date
+
+from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from fastapi import HTTPException
-from app.db import Policy, Finding, Clause, Contract, now
+
+from app.db import Clause, Contract, Event, Finding, Policy, now
+from app.retrieval import assist
 
 
 def expectation(p: Policy) -> str:
@@ -158,7 +161,11 @@ def check(p: Policy, c: Contract, rows: list[Clause]) -> list[Finding]:
                 not notice and not re.search(r"cap|limit|exceed", x.normalized)
             ):
                 msg = "Threshold unclear. Check manually."
-            elif int(values[0].replace(",", "")[:12]) < p.threshold:
+            elif not re.fullmatch(
+                r"(?:[0-9]{1,12}|[0-9]{1,3}(?:,[0-9]{3}){1,3})", values[0]
+            ):
+                msg = "Threshold unclear. Check manually."
+            elif int(values[0].replace(",", "")) < p.threshold:
                 msg = (
                     "Notice period below minimum"
                     if notice
@@ -177,7 +184,6 @@ def analyze(db: Session, c: Contract) -> None:
     if not policies:
         raise HTTPException(409, "No active policies")
     issues = [item for p in policies for item in check(p, c, rows)]
-    from app.retrieval import assist
 
     c.analysis, suggestions = assist(rows, policies)
     for x, p, quote in suggestions:
@@ -190,5 +196,15 @@ def analyze(db: Session, c: Contract) -> None:
         issues.append(item)
     db.add_all(issues)
     c.status = "AWAITING_REVIEW" if issues else "NO_FLAGS"
+
+    db.add(
+        Event(
+            contract_id=c.id,
+            actor="System",
+            action="Analysis",
+            previous="DRAFT",
+            current=c.status,
+        )
+    )
     c.updated = now()
     db.flush()

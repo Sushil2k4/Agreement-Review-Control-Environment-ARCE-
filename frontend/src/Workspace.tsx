@@ -1,4 +1,5 @@
-﻿import { useState } from "react";
+import { Decision, History } from "./Decision";
+import { useState } from "react";
 import { useParams, useSearchParams, Link } from "react-router-dom";
 import { z } from "zod";
 import {
@@ -108,6 +109,7 @@ function Panel({ f }: { f: Issue }) {
       </small>
       <h3>{f.policy_ref}</h3>
       <p>{f.expected}</p>
+      <Decision key={f.id} f={f} />
     </article>
   );
 }
@@ -196,6 +198,7 @@ export default function Workspace() {
           ) : (
             <Review data={data} />
           )}
+          <History id={data.id} />{" "}
         </>
       )}
     </State>

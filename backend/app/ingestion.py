@@ -1,9 +1,11 @@
 import re
 from hashlib import sha256
-from fastapi import HTTPException
+
 import pymupdf
+from fastapi import HTTPException
 from sqlalchemy.orm import Session
-from app.db import Document, Clause, Contract, now
+
+from app.db import Clause, Contract, Document, now
 
 LIMIT = 5 * 1024 * 1024
 PATTERNS = {
@@ -25,6 +27,8 @@ def parse(filename: str, data: bytes) -> list[str]:
         raise HTTPException(413, "Maximum file size is 5 MiB")
     try:
         if filename.lower().endswith(".txt"):
+            if data.startswith(b"%PDF-"):
+                raise ValueError
             pages = [data.decode("utf-8-sig")]
         elif filename.lower().endswith(".pdf"):
             if not data.startswith(b"%PDF-"):
@@ -59,7 +63,7 @@ def sections(text: str) -> list[str]:
     return [
         s.strip()
         for s in re.split(
-            r"\n\s*\n|(?m:^(?=\s*(?:Section\s+)?\d+(?:\.\d+)*[.)\s]))", text
+            r"\n\s*\n|(?m:^(?=[ \t]*(?:Section\s+)?\d+(?:\.\d+)*[.)\s]))", text
         )
         if s.strip()
     ]
@@ -67,6 +71,8 @@ def sections(text: str) -> list[str]:
 
 def ingest(db: Session, c: Contract, filename: str, data: bytes) -> Document:
     filename = re.split(r"[\\/]", filename)[-1]
+    if "\x00" in filename or len(filename) > 255:
+        raise HTTPException(422, "Invalid filename")
     pages = parse(filename, data)
     doc = Document(
         contract_id=c.id,
@@ -85,7 +91,9 @@ def ingest(db: Session, c: Contract, filename: str, data: bytes) -> Document:
         ("parties", "Parties"),
         ("law", "Governing law"),
     ]:
-        match = re.search(rf"(?im)^\s*(?:\d+\.?\s+)?{label}[ \t]*:[ \t]*(.+)$", text)
+        match = re.search(
+            rf"(?im)^[ \t]*(?:\d+\.?[ \t]+)?{label}[ \t]*:[ \t]*(.+)$", text
+        )
         if match and not getattr(c, field):
             setattr(c, field, match[1].strip()[:300])
     pos = 0

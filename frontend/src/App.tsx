@@ -1,4 +1,4 @@
-﻿import { useState } from "react";
+import { useState } from "react";
 import { Routes, Route, NavLink, Link, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -98,12 +98,12 @@ function Home() {
                     Clock3,
                     "agreements?status=AWAITING_REVIEW",
                   ],
-                  ["Open findings", s.open, Flag, "findings"],
+                  ["Open findings", s.open, Flag, "findings?status=OPEN"],
                   [
                     "High severity · open",
                     s.high,
                     TriangleAlert,
-                    "findings?severity=High",
+                    "findings?severity=High&status=OPEN",
                   ],
                 ] as const
               ).map(([label, n, Icon, path]) => (
@@ -251,7 +251,14 @@ function Findings() {
       "Renewal",
       "Other",
     ],
-    status: ["PENDING", "IN_REVIEW", "ACCEPTED", "REJECTED", "OVERRIDDEN"],
+    status: [
+      "OPEN",
+      "PENDING",
+      "IN_REVIEW",
+      "ACCEPTED",
+      "REJECTED",
+      "OVERRIDDEN",
+    ],
   };
   return (
     <>

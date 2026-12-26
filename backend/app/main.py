@@ -1,14 +1,34 @@
 from typing import Annotated, Literal
 from uuid import UUID
-from fastapi import FastAPI, Depends, Query, UploadFile, Request, HTTPException
+
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from sqlalchemy import select, func, or_, Select
+from sqlalchemy import Select, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-from app.db import session, Contract, Clause, Document, Finding
-from app.schemas import Agreement, Create, Detail, FileInfo, Segment, Page, Error
-from app.ingestion import ingest, LIMIT
+
+from app.db import Clause, Contract, Document, Event, Finding, Policy, now, session
+from app.ingestion import LIMIT, ingest
+from app.rules import analyze
+from app.schemas import (
+    Activity,
+    Agreement,
+    Category,
+    Create,
+    Decision,
+    Detail,
+    Error,
+    FileInfo,
+    Issue,
+    Overview,
+    Page,
+    Rule,
+    RuleView,
+    Segment,
+    Severity,
+    Status,
+)
 
 app = FastAPI(
     title="ARCE",
@@ -92,6 +112,8 @@ def contracts(
     stmt = select(Contract).order_by(Contract.updated.desc(), Contract.id)
     if status:
         stmt = stmt.where(Contract.status == status)
+    if "\x00" in q:
+        raise HTTPException(422, "Invalid query")
     if q:
         stmt = stmt.where(
             or_(
@@ -146,11 +168,6 @@ def clauses(contract_id: UUID, db: DB, page: Paging) -> Page[Segment]:
     )
 
 
-from app.db import Policy
-from app.schemas import Rule, RuleView, Issue, Severity, Category, Status
-from app.rules import analyze
-
-
 @app.get(V + "/policies")
 def policies(db: DB, page: Paging) -> Page[RuleView]:
     return page.read(db, select(Policy).order_by(Policy.code), RuleView)
@@ -192,11 +209,14 @@ def findings(
     db: DB,
     page: Paging,
     contract_id: UUID | None = None,
-    status: Status | None = None,
+    status: Status | Literal["OPEN"] | None = None,
     category: Category | None = None,
     severity: Severity | None = None,
 ) -> Page[Issue]:
     stmt = select(Finding).order_by(Finding.created_at.desc(), Finding.id)
+    if status == "OPEN":
+        stmt = stmt.where(Finding.status.in_(["PENDING", "IN_REVIEW"]))
+        status = None
     for field, value in [
         (Finding.contract_id, contract_id),
         (Finding.category, category),
@@ -216,10 +236,6 @@ def issue(finding_id: UUID, db: DB) -> Issue:
     return Issue.model_validate(f)
 
 
-from app.db import Event
-from app.schemas import Activity, Overview
-
-
 @app.get(V + "/overview")
 def overview(db: DB) -> Overview:
     pending = Finding.status.in_(["PENDING", "IN_REVIEW"])
@@ -234,4 +250,49 @@ def overview(db: DB) -> Overview:
         activity=Window(6)
         .read(db, select(Event).order_by(Event.created_at.desc()), Activity)
         .items,
+    )
+
+
+@app.post(V + "/findings/{finding_id}/review")
+def review(finding_id: UUID, body: Decision, db: DB) -> Issue:
+    parent = db.scalar(select(Finding.contract_id).where(Finding.id == finding_id))
+    if not parent:
+        raise HTTPException(404, "Finding not found")
+    contract = get_contract(db, parent, True)
+    f = db.get(Finding, finding_id, with_for_update=True)
+    if f.status not in ("PENDING", "IN_REVIEW") or f.status == body.status:
+        raise HTTPException(409, "Decision no longer available")
+    db.add(
+        Event(
+            contract_id=parent,
+            finding_id=f.id,
+            actor=body.actor,
+            action="Review",
+            previous=f.status,
+            current=body.status,
+            justification=body.justification,
+        )
+    )
+    f.status = body.status
+    contract.updated = now()
+    db.flush()
+    if not db.scalar(
+        select(func.count()).where(
+            Finding.contract_id == parent, Finding.status.in_(["PENDING", "IN_REVIEW"])
+        )
+    ):
+        contract.status = "REVIEWED"
+    db.commit()
+    return Issue.model_validate(f)
+
+
+@app.get(V + "/contracts/{contract_id}/audit")
+def history(contract_id: UUID, page: Paging, db: DB) -> Page[Activity]:
+    get_contract(db, contract_id)
+    return page.read(
+        db,
+        select(Event)
+        .where(Event.contract_id == contract_id)
+        .order_by(Event.created_at, Event.id),
+        Activity,
     )

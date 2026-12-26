@@ -1,5 +1,7 @@
-import pytest, pymupdf
 from uuid import uuid4
+
+import pymupdf
+import pytest
 
 
 @pytest.mark.parametrize(

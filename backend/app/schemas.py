@@ -1,7 +1,8 @@
 from datetime import datetime
+from typing import Literal, Self
 from uuid import UUID
-from typing import Literal
-from pydantic import BaseModel, ConfigDict, Field
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 Category = Literal[
     "Termination",
@@ -21,6 +22,13 @@ Status = Literal["PENDING", "IN_REVIEW", "ACCEPTED", "REJECTED", "OVERRIDDEN"]
 
 
 class Input(BaseModel):
+    @field_validator("*", mode="before")
+    @classmethod
+    def reject_null_byte(cls, value: object) -> object:
+        if isinstance(value, str) and "\x00" in value:
+            raise ValueError("Invalid text")
+        return value
+
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
 
@@ -77,10 +85,6 @@ class Page[T](BaseModel):
 
 class Error(BaseModel):
     detail: str
-
-
-from pydantic import model_validator
-from typing import Self
 
 
 class Rule(Input):
@@ -144,3 +148,15 @@ class Overview(BaseModel):
     high: int
     recent: list[Agreement]
     activity: list[Activity]
+
+
+class Decision(Input):
+    actor: str = Field(min_length=1, max_length=80)
+    justification: str | None = Field(None, max_length=2000)
+    status: Literal["IN_REVIEW", "ACCEPTED", "REJECTED", "OVERRIDDEN"]
+
+    @model_validator(mode="after")
+    def reason(self) -> Self:
+        if self.status in ("REJECTED", "OVERRIDDEN") and not self.justification:
+            raise ValueError("Justification required")
+        return self

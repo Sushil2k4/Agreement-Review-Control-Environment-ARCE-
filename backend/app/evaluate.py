@@ -2,10 +2,12 @@
 
 import json
 from uuid import uuid4
+
 from pydantic import ValidationError
-from app.db import Contract, Clause
-from app.rules import defaults, check
+
+from app.db import Clause, Contract
 from app.retrieval import Output, retrieve, validate
+from app.rules import check, defaults
 
 
 def evaluate() -> dict[str, str]:

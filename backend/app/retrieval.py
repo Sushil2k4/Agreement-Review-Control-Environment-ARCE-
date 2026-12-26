@@ -1,8 +1,12 @@
-import os, re, json
-from typing import Protocol, Callable
+import json
+import os
+import re
+from typing import Callable, Protocol
+
 import httpx
-from rank_bm25 import BM25Plus
 from pydantic import BaseModel, ConfigDict, Field
+from rank_bm25 import BM25Plus
+
 from app.db import Clause, Policy
 
 

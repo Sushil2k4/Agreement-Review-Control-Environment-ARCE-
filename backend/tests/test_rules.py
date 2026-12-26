@@ -1,8 +1,9 @@
 import pytest
+
+from app.db import Clause, Contract
+from app.main import app, session
 from app.rules import check, defaults
-from app.db import Contract, Clause
 from app.seed import seed
-from app.main import session, app
 
 
 @pytest.mark.parametrize(
