@@ -53,3 +53,15 @@ def test_errors(client):
     assert client.get("contracts/" + str(uuid4())).status_code == 404
     assert client.get("contracts?limit=0").status_code == 422
     assert client.post("contracts", json={"name": " "}).status_code == 422
+
+
+def test_undisputed_invoice(client, path):
+    text = b"3. Payment Terms\nUndisputed invoices are due monthly."
+    assert (
+        client.post(
+            path + "/documents", files={"file": ("invoice.txt", text)}
+        ).status_code
+        == 201
+    )
+    row = client.get(path + "/clauses").json()["items"][0]
+    assert row["category"] == "Payment Terms" and not row["uncertain"]

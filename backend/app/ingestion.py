@@ -104,7 +104,9 @@ def ingest(db: Session, c: Contract, filename: str, data: bytes) -> Document:
                 raise HTTPException(422, "Too many sections")
             norm = " ".join(original.casefold().split())
             cats = [
-                key for key, pattern in PATTERNS.items() if re.search(pattern, norm)
+                key
+                for key, pattern in PATTERNS.items()
+                if re.search(r"\b(?:" + pattern + ")", norm)
             ]
             ref = re.match(r"(?:Section\s+)?\d+(?:\.\d+)*", original, re.I)
             db.add(
