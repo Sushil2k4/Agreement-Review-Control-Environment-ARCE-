@@ -1,3 +1,4 @@
+import Home, { Risk } from "./Dashboard";
 import { useState } from "react";
 import { Routes, Route, NavLink, Link, useNavigate } from "react-router-dom";
 import {
@@ -77,86 +78,6 @@ function Register({
         </tbody>
       </table>
     </div>
-  );
-}
-function Home() {
-  const stats = useRead("overview", overview);
-  const queue = useList("contracts", agreement, 0, {
-    status: "AWAITING_REVIEW",
-  });
-  return (
-    <>
-      <h1>Review overview</h1>
-      <State query={stats}>
-        {(s) => (
-          <>
-            <div className="metrics">
-              {(
-                [
-                  ["Total agreements", s.agreements, Files, "agreements"],
-                  [
-                    "Awaiting review",
-                    s.awaiting,
-                    Clock3,
-                    "agreements?status=AWAITING_REVIEW",
-                  ],
-                  ["Open findings", s.open, Flag, "findings?status=OPEN"],
-                  [
-                    "High severity · open",
-                    s.high,
-                    TriangleAlert,
-                    "findings?severity=High&status=OPEN",
-                  ],
-                ] as const
-              ).map(([label, n, Icon, path]) => (
-                <Link key={label} to={"/" + path}>
-                  <Icon size={19} />
-                  {label}
-                  <strong>{n}</strong>
-                </Link>
-              ))}
-            </div>
-            <div className="dashboard">
-              <div>
-                <section>
-                  <h2>
-                    Review queue
-                    <Link to="/agreements">
-                      All agreements <ArrowUpRight size={15} />
-                    </Link>
-                  </h2>
-                  <State query={queue}>
-                    {(d) =>
-                      d.total ? (
-                        <Register rows={d.items.slice(0, 5)} compact />
-                      ) : (
-                        <p>No agreements awaiting review.</p>
-                      )
-                    }
-                  </State>
-                </section>
-                <section>
-                  <h2>Recently reviewed</h2>
-                  {s.recent.length ? (
-                    <Register rows={s.recent} compact />
-                  ) : (
-                    <p>Completed reviews will appear here.</p>
-                  )}
-                </section>
-              </div>
-              <section>
-                <h2>Recent activity</h2>
-                {s.activity.length ? (
-                  <Timeline items={s.activity} />
-                ) : (
-                  <p>No review decisions recorded.</p>
-                )}
-              </section>
-            </div>
-          </>
-        )}
-      </State>
-    </>
   );
 }
 function New() {
