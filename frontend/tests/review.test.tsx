@@ -1,3 +1,11 @@
+import { beforeEach } from "vitest";
+import { connectSession } from "../src/api";
+beforeEach(() =>
+  connectSession(
+    async () => "fixture",
+    () => {},
+  ),
+);
 import { it, expect, afterEach, vi } from "vitest";
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -71,9 +79,21 @@ it("locks terminal decisions", () => {
   expect(screen.queryByRole("button")).toBeNull();
   screen.getByText(/Decision recorded/);
 });
-it("sends an explicit CSRF guard for multipart uploads", async () => {
+it("sends bearer credentials for multipart uploads", async () => {
   const send = vi.fn().mockResolvedValue(new Response(JSON.stringify(f)));
   vi.stubGlobal("fetch", send);
   await request("documents", issue, new FormData());
-  expect(send.mock.calls[0][1].headers["X-ARCE"]).toBe("1");
+  expect(send.mock.calls[0][1].headers.Authorization).toBe("Bearer fixture");
+});
+
+it.each([401, 403])("distinguishes HTTP %i", async (status) => {
+  const expire = vi.fn();
+  const disconnect = connectSession(async () => "fixture", expire);
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(new Response(null, { status })),
+  );
+  await expect(request("overview", issue)).rejects.toMatchObject({ status });
+  expect(expire).toHaveBeenCalledTimes(status === 401 ? 1 : 0);
+  disconnect();
 });

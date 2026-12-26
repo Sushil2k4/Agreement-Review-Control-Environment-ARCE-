@@ -6,19 +6,31 @@ from uuid import uuid4
 
 import pymupdf
 from fastapi.testclient import TestClient
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
+from app.db import User, engine
+from app.identity import Identity, authenticate
 from app.main import app
 
 assert os.environ["DATABASE_URL"].endswith("/arce_rehearsal")
-with TestClient(app, headers={"X-ARCE": "1"}) as client:
+subject = "user_rehearsal"
+with Session(engine) as db:
+    if not db.scalar(select(User).where(User.clerk_user_id == subject)):
+        db.add(
+            User(
+                email="rehearsal@arce.test",
+                clerk_user_id=subject,
+                role="ADMIN",
+                full_name="Test",
+            )
+        )
+        db.commit()
+app.dependency_overrides[authenticate] = lambda: Identity(
+    subject, "rehearsal@arce.test", "Test"
+)
+with TestClient(app) as client:
     base = "/api/v1/"
-    assert (
-        client.post(
-            base + "auth/login",
-            json=dict(email="admin@arce.test", password=os.environ["DEMO_PASSWORD"]),
-        ).status_code
-        == 200
-    )
     before = client.get(base + "audit/verify").json()
     print("Initial verification", before)
     assert before["valid"]

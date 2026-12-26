@@ -15,8 +15,8 @@ def test_mime(client, path):
 
 def test_limit(client):
     for _ in range(12):
-        client.post("auth/login", json={})
-    assert client.post("auth/login", json={}).status_code == 429
+        client.post("users", json={})
+    assert client.post("users", json={}).status_code == 429
     buckets.clear()
 
 

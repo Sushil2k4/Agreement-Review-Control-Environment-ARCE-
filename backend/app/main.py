@@ -16,7 +16,7 @@ from sqlalchemy import Select, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.auth import Admin, Writer, current, router
+from app.auth import Admin, Writer, router, workspace
 from app.boundary import Boundary
 from app.comparison import Report, compare
 from app.db import (
@@ -64,7 +64,7 @@ app = FastAPI(
 )
 app.add_middleware(Boundary)
 app.include_router(router)
-protected = APIRouter(dependencies=[Depends(current)])
+protected = APIRouter(dependencies=[Depends(workspace)])
 V = "/api/v1"
 DB = Annotated[Session, Depends(session)]
 

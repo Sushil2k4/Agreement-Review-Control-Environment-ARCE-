@@ -68,8 +68,11 @@ class Boundary:
             if request.method in ("POST", "PUT", "PATCH", "DELETE"):
                 path = scope["path"].rstrip("/")
                 host = request.client.host if request.client else "unknown"
-                login = path.endswith("/auth/login")
-                if limited((host, "login" if login else "write"), 12 if login else 120):
+                membership = path.endswith("/users") or "/users/" in path
+                if limited(
+                    (host, "membership" if membership else "write"),
+                    12 if membership else 120,
+                ):
                     await reject(429, "Too many requests. Retry in a minute.")
                     return
                 limit = (

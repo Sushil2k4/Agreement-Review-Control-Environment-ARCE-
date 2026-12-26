@@ -79,30 +79,66 @@ export const overview = z.object({
 });
 export type Issue = z.infer<typeof issue>;
 export type Agreement = z.infer<typeof agreement>;
+type SessionSource = {
+  getToken: () => Promise<string | null>;
+  expire: () => void;
+};
+let source: SessionSource | undefined;
+export function connectSession(
+  getToken: SessionSource["getToken"],
+  expire: SessionSource["expire"],
+) {
+  const current = { getToken, expire };
+  source = current;
+  return () => {
+    if (source === current) source = undefined;
+  };
+}
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
 export async function request<T>(
   path: string,
   schema: z.ZodType<T>,
   body?: unknown,
   method = "POST",
 ): Promise<T> {
+  const current = source;
+  const token = await current?.getToken();
+  if (!current || !token || current !== source) {
+    current?.expire();
+    throw new ApiError(401, "Sign in required");
+  }
   const form = body instanceof FormData;
-  const response = await fetch(
-    "/api/v1/" + path,
-    body === undefined
-      ? {}
-      : {
-          method,
-          headers: {
-            "X-ARCE": "1",
-            ...(form ? {} : { "Content-Type": "application/json" }),
-          },
-          body: form ? body : JSON.stringify(body),
-        },
-  );
-  if (response.status === 401 && !path.startsWith("auth/"))
-    window.location.reload();
+  const response = await fetch("/api/v1/" + path, {
+    method: body === undefined ? "GET" : method,
+    credentials: "omit",
+    redirect: "error",
+    headers: {
+      Authorization: "Bearer " + token,
+      ...(body === undefined || form
+        ? {}
+        : { "Content-Type": "application/json" }),
+    },
+    body: body === undefined ? undefined : form ? body : JSON.stringify(body),
+  });
+  if (response.status === 401) {
+    current.expire();
+    throw new ApiError(401, "Session expired");
+  }
+  if (response.status === 403)
+    throw new ApiError(
+      403,
+      "ARCE access denied. Contact a workspace administrator.",
+    );
   if (!response.ok)
-    throw Error(
+    throw new ApiError(
+      response.status,
       (await response.json().catch(() => null))?.detail ||
         "Request failed (" + response.status + ")",
     );

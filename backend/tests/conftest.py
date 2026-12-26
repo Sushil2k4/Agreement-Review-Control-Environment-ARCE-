@@ -1,25 +1,34 @@
 import os
 
-os.environ.update(
-    DATABASE_URL="sqlite://", LLM_API_KEY="", SESSION_KEY="a" * 48, COOKIE_SECURE="0"
-)
+os.environ.update(DATABASE_URL="sqlite://", LLM_API_KEY="")
 import pytest
+from fastapi import HTTPException, Request
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
-from app.auth import hasher
 from app.boundary import buckets
 from app.db import Base, Chain, User, session
+from app.identity import Identity, authenticate
 from app.main import app
 
-TEST_PASSWORD = "Fixture only passphrase"
-HASH = hasher.hash(TEST_PASSWORD)
+
+def fixture_identity(request: Request) -> Identity:
+    subject = request.headers.get("Authorization", "").removeprefix("Bearer ")
+    if not subject:
+        raise HTTPException(401, "Missing token")
+    return account(subject)
+
+
+def account(subject: str) -> Identity:
+    return Identity(subject, subject.removeprefix("user_") + "@arce.test", subject)
 
 
 @pytest.fixture
-def client():
+def client(monkeypatch):
+    app.dependency_overrides[authenticate] = fixture_identity
+    monkeypatch.setattr("app.auth.directory", account)
     buckets.clear()
     engine = create_engine(
         "sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False}
@@ -42,17 +51,11 @@ def client():
                     email="admin@arce.test",
                     role="ADMIN",
                     full_name="Demo",
-                    password_hash=HASH,
+                    clerk_user_id="user_admin",
                 )
             )
             db.commit()
-        c.headers["X-ARCE"] = "1"
-        assert (
-            c.post(
-                "auth/login", json=dict(email="admin@arce.test", password=TEST_PASSWORD)
-            ).status_code
-            == 200
-        )
+        c.headers["Authorization"] = "Bearer user_admin"
         yield c
     app.dependency_overrides.clear()
     engine.dispose()
