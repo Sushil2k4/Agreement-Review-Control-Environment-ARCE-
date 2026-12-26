@@ -109,9 +109,10 @@ function Evidence({
               </select>
             </div>
             {selected?.clause_id &&
-              !d.items.some((x) => x.id === selected.clause_id) && (
-                <LinkedClause id={selected.clause_id} version={versionId} />
-              )}
+              !d.items.some(
+                (x) =>
+                  x.id === selected.clause_id && matches(x, search, category),
+              ) && <LinkedClause id={selected.clause_id} version={versionId} />}
             {!d.items.some((x) => matches(x, search, category)) && (
               <p>No clauses match on this page.</p>
             )}
@@ -238,25 +239,25 @@ function Snapshot({
   });
   return (
     <>
-      <section>
+      <section className="snapshot">
         <h2>
           {historical ? "Historical snapshot" : "Current snapshot"} · v
-          {v.number} · {v.status}{" "}
+          {v.number} <Badge value={v.status} />{" "}
           {historical && (
             <Link to={"/agreements/" + data.id}>Return to current</Link>
           )}
         </h2>
-        <small className="px-5 py-2">
+        <small>
           {v.snapshot.title} · {v.snapshot.analysis}
         </small>
+        <div className="tools docActions">
+          <button aria-pressed={reading} onClick={() => toggle(!reading)}>
+            {reading ? "Show findings" : "Reading mode"}
+          </button>
+          <a href="#history">Audit history</a>
+        </div>
       </section>
       <Trace v={v} />
-      <div className="tools docActions">
-        <button aria-pressed={reading} onClick={() => toggle(!reading)}>
-          {reading ? "Show findings" : "Reading mode"}
-        </button>
-        <a href="#history">Audit history</a>
-      </div>
       <div className={reading ? "reading" : "split inspection"}>
         <Evidence
           data={{ ...data, documents: v.files }}
@@ -266,6 +267,18 @@ function Snapshot({
         <div hidden={reading}>
           <section>
             <h2>Findings · {findings.data?.total ?? "…"}</h2>
+            {selected?.clause_id && (
+              <button
+                className="jump"
+                onClick={() =>
+                  document
+                    .querySelector(".highlight")
+                    ?.scrollIntoView({ block: "center" })
+                }
+              >
+                Locate evidence
+              </button>
+            )}
             {selected && <Panel f={selected} historical={historical} />}
             <State query={findings}>
               {(d) => (

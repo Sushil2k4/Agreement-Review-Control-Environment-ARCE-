@@ -190,7 +190,7 @@ export function Versions({ data }: { data: Agreement }) {
   );
   return (
     <>
-      <section>
+      <section className="versionTools">
         <details>
           <summary>Version history · v{data.revision}</summary>
           <State query={versions}>
@@ -266,7 +266,7 @@ export function Versions({ data }: { data: Agreement }) {
 export function Trace({ v }: { v: z.infer<typeof version> }) {
   const rows = v.snapshot.retrieval;
   return (
-    <section>
+    <section className="trace">
       <details>
         <summary>Retrieval evidence · v{v.number}</summary>
         <p>Candidate passages only. Scores measure retrieval relevance.</p>

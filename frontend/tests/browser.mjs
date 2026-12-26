@@ -112,7 +112,9 @@ try {
     .filter({ hasText: "3 · Payment Terms" })
     .waitFor();
 
-  await page.getByRole("combobox").selectOption("OVERRIDDEN");
+  await page
+    .getByRole("combobox", { name: "Decision", exact: true })
+    .selectOption("OVERRIDDEN");
   await page
     .getByLabel("Justification", { exact: false })
     .fill("Fictional pilot exception for testing only");

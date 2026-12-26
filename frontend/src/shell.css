@@ -272,3 +272,38 @@ main:focus {
     padding-inline: 8px;
   }
 }
+
+.finder span {
+  color: var(--ink);
+}
+.finder {
+  transition: border-color var(--fast);
+}
+@media (max-width: 660px) {
+  .desk main:has(.create) {
+    display: flex;
+    flex-direction: column;
+  }
+  .desk main > .create {
+    order: -1;
+    align-self: flex-start;
+  }
+  .desk main > h1 {
+    order: -2;
+  }
+  .desk main > * {
+    min-width: 0;
+  }
+}
+
+@media (max-width: 660px) {
+  .finder span {
+    display: block;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+    white-space: nowrap;
+  }
+}
