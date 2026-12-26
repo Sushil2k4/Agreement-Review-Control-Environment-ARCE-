@@ -1,19 +1,20 @@
-# Delivery plan
-0. Specifications complete. Empty workspace and empty origin verified. Python 3.12.2, Node 26 and Docker 29 available. No executable tests yet.
-1. Next implement and test storage, ingestion and seed inputs.
-2. Verify rules and evidence.
-3. Verify optional analysis and fixed evaluation.
-4. Build and verify connected screens.
-5. Complete review, audit and Compose verification.
+# Implementation status
 
-Limitations include heuristic parsing and trusted local use.
+All six MVP phases are complete. This is a local portfolio demo using fictional data.
 
-Phase 1 complete. backend/app, migrations, tests, lock and sample_data added. 8 tests passed with one upstream deprecation warning. SQLite upgrade and Alembic check passed. Searchable PDF only. Next implement rules and seed loading.
+| Phase | Main changes | Verification at checkpoint |
+| --- | --- | --- |
+| 0 | docs specifications, plan, ADR and Git exclusions | Empty directory and remote verified before initialization |
+| 1 | backend/app, Alembic baseline, upload tests, sample_data | 8 pytest cases and SQLite migration checks passed |
+| 2 | rules, seeding, finding and playbook APIs | 16 pytest cases passed. Seeded finding counts 0, 3 and 4 |
+| 3 | retrieval, optional provider, evaluation harness | 18 pytest cases passed. See test strategy |
+| 4 | frontend/src, configuration and overview API | Strict production build and 19 pytest cases passed |
+| 5 | review and history, Dockerfiles, Compose, README, browser and regression tests | 25 pytest and 5 Vitest cases passed. Ruff lint and format checks passed. Vite build passed |
 
-Phase 2 complete. Added rules.py, seed.py, test_rules.py and policy and finding routes and schemas. 16 tests passed with one dependency warning. Samples produced 0, 3 and 4 findings. Presence and threshold checks are lexical. Next verify optional retrieval.
+## Integration verification
+Compose started PostgreSQL, API and web. Reset and reseed returned 3 agreements, 2 awaiting review, 7 open findings and 5 high-severity open findings. PostgreSQL migration e918cbcfc0e4 reached head. Alembic detected no drift.
 
-Phase 3 complete. retrieval.py, evaluate.py, rules.py and test_ai.py. 18 tests passed with one warning. Retrieval or abstention 4/4, simulated schema 4/5 including deliberate malformed input, retained spans 1/1, deterministic precision and recall each 3/3. No live provider tested. Next connect frontend.
+Chrome uploaded a fourth synthetic agreement, found the short notice, confirmed payment classification and source highlighting, recorded an override with justification and verified review status and audit history after reload. The workspace fit the 390-pixel width check. The browser test leaves that fourth record in the local database.
 
-Phase 4 complete. frontend/src and build configuration, backend overview route and test. Strict build passed, 19 backend tests passed with one warning. Node entry points work around ampersands in Windows paths. Next implement review, history, UI tests and deployment.
-
-Phase 5 review checkpoint. Backend and frontend review and audit workflows, tests and API validation. 24 pytest cases and 5 Vitest cases passed. TypeScript and Vite passed. Remaining delivery checks cover Docker PostgreSQL, browser and setup guide.
+## Limits and next milestone
+No external provider was exercised. Lexical checks can miss meaning and misclassify sections. No OCR, authenticated actor identity, revision reopening or database-level audit immutability. Starlette emitted an AnyIO deprecation warning and Node 26 warned about module registration. Next expand multi-page and ambiguous-language fixtures, then add authenticated reviewer roles and isolate parsing before considering any use with sensitive information.
