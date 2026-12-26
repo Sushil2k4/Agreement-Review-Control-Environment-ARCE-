@@ -1,12 +1,25 @@
 import { createRoot } from "react-dom/client";
-import { QueryClientProvider, QueryClient } from "@tanstack/react-query";
+import { ClerkProvider } from "@clerk/react";
 import { BrowserRouter } from "react-router-dom";
 import App from "./App";
 import "./style.css";
+const publishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 createRoot(document.getElementById("root")!).render(
-  <QueryClientProvider client={new QueryClient()}>
+  publishableKey?.startsWith("pk_") ? (
     <BrowserRouter>
-      <App />
+      <ClerkProvider
+        publishableKey={publishableKey}
+        signInUrl="/sign-in"
+        signUpUrl="/sign-up"
+        afterSignOutUrl="/sign-in"
+      >
+        <App />
+      </ClerkProvider>
     </BrowserRouter>
-  </QueryClientProvider>,
+  ) : (
+    <main role="alert">
+      Clerk is not configured. Set the publishable key and rebuild the web
+      client.
+    </main>
+  ),
 );

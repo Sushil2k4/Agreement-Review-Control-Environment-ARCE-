@@ -1,8 +1,20 @@
-import { createContext, useContext, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useLayoutEffect,
+  useState,
+  type ReactNode,
+} from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { SignIn, SignUp, UserButton, useAuth } from "@clerk/react";
+import { Navigate, useLocation } from "react-router-dom";
 import { z } from "zod";
-import { request, useRead, useWrite } from "./api";
+import { connectSession, request, useRead, useWrite } from "./api";
+import { Verify } from "./Versions";
+
 const profile = z.object({
   id: z.string(),
+  clerk_user_id: z.string().nullable(),
   full_name: z.string(),
   role: z.enum(["ADMIN", "REVIEWER", "READ_ONLY"]),
   email: z.string(),
@@ -11,64 +23,117 @@ const profile = z.object({
 type Profile = z.infer<typeof profile>;
 const Context = createContext<Profile | null>(null);
 export const useMember = () => useContext(Context);
+
+function destination(value: string | null) {
+  return value?.startsWith("/") &&
+    !value.startsWith("//") &&
+    !value.includes("\\") &&
+    !value.startsWith("/sign-")
+    ? value
+    : "/";
+}
 export function Session({ children }: { children: ReactNode }) {
-  const me = useRead("auth/me", profile);
-  const login = useWrite((body: unknown) =>
-    request("auth/login", profile, body),
-  );
-  if (me.isPending) return <main role="status">Checking session…</main>;
-  if (me.data)
-    return <Context.Provider value={me.data}>{children}</Context.Provider>;
+  const { isLoaded, isSignedIn, sessionId } = useAuth();
+  const { pathname, search, hash } = useLocation();
+  const url = destination(new URLSearchParams(search).get("returnTo"));
+  const signUp = /^\/sign-up(\/|$)/.test(pathname);
+  const authRoute = signUp || /^\/sign-in(\/|$)/.test(pathname);
+  if (!isLoaded) return <main role="status">Checking session…</main>;
+  if (!isSignedIn) {
+    if (!authRoute)
+      return (
+        <Navigate
+          replace
+          to={
+            "/sign-in?returnTo=" + encodeURIComponent(pathname + search + hash)
+          }
+        />
+      );
+    return (
+      <main className="grid justify-center mt-16">
+        <h1>ARCE · Agreement review</h1>
+        {signUp ? (
+          <SignUp
+            routing="path"
+            path="/sign-up"
+            signInUrl={"/sign-in?returnTo=" + encodeURIComponent(url)}
+            forceRedirectUrl={url}
+          />
+        ) : (
+          <SignIn
+            routing="path"
+            path="/sign-in"
+            signUpUrl={"/sign-up?returnTo=" + encodeURIComponent(url)}
+            forceRedirectUrl={url}
+          />
+        )}
+      </main>
+    );
+  }
+  if (authRoute) return <Navigate replace to={url} />;
+  return <Authenticated key={sessionId}>{children}</Authenticated>;
+}
+function Authenticated({ children }: { children: ReactNode }) {
+  const { getToken } = useAuth();
+  const [cache] = useState(() => new QueryClient());
+  const [ready, setReady] = useState(false);
+  const [expired, expire] = useState(false);
+  useLayoutEffect(() => {
+    const disconnect = connectSession(getToken, () => expire(true));
+    setReady(true);
+    return () => {
+      disconnect();
+      cache.clear();
+    };
+  }, [cache, getToken]);
+  if (expired)
+    return (
+      <main role="alert">
+        Session unavailable. Sign out and sign in again. <UserButton />
+      </main>
+    );
+  if (!ready) return <main role="status">Loading workspace…</main>;
   return (
-    <main className="max-w-lg mt-20">
-      <section>
-        <h2>ARCE · Sign in</h2>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            login.mutate(Object.fromEntries(new FormData(e.currentTarget)));
-          }}
-        >
-          <label>
-            Email
-            <input required type="email" name="email" autoComplete="username" />
-          </label>
-          <label>
-            Password
-            <input
-              required
-              type="password"
-              name="password"
-              autoComplete="current-password"
-            />
-          </label>
-          <button disabled={login.isPending} className="primary">
-            Sign in
-          </button>
-          {login.error && <p role="alert">{login.error.message}</p>}
-          {me.error && me.error.message !== "Sign in required" && (
-            <p role="status">{me.error.message}</p>
-          )}
-        </form>
-      </section>
-    </main>
+    <QueryClientProvider client={cache}>
+      <Membership>{children}</Membership>
+    </QueryClientProvider>
   );
+}
+function Membership({ children }: { children: ReactNode }) {
+  const me = useRead("auth/me", profile);
+  if (me.isPending) return <main role="status">Checking access…</main>;
+  if (me.error)
+    return (
+      <main>
+        <section>
+          <h2>
+            Workspace access <UserButton />
+          </h2>
+          <p role="alert">{me.error.message}</p>
+          <button onClick={() => me.refetch()}>Retry</button>
+        </section>
+      </main>
+    );
+  return <Context.Provider value={me.data}>{children}</Context.Provider>;
 }
 export function Account() {
   const user = useMember();
-  const logout = useWrite(async () => {
-    await request("auth/logout", z.object({ ok: z.boolean() }), {});
-    window.location.assign("/");
-  });
   return (
     <span>
       {user?.full_name} · {user?.role}
-      <button onClick={() => logout.mutate(undefined)}>Sign out</button>
-      {logout.error?.message}
+      <UserButton />
     </span>
   );
 }
-import { Verify } from "./Versions";
+function Roles() {
+  return (
+    <>
+      <option>READ_ONLY</option>
+      <option>REVIEWER</option>
+      <option>ADMIN</option>
+    </>
+  );
+}
 export function Users() {
   const me = useMember();
   const users = useRead("users", profile.array());
@@ -81,43 +146,41 @@ export function Users() {
       <h1>Workspace access</h1>
       <Verify />
       <section>
-        <h2>New member</h2>
+        <h2>Admit an existing Clerk user</h2>
         <form
           onSubmit={(e) => {
             e.preventDefault();
             const target = e.currentTarget;
-            create.mutate(Object.fromEntries(new FormData(target)), {
-              onSuccess: () => target.reset(),
-            });
+            const body = Object.fromEntries(new FormData(target));
+            if (!body.internal_id) delete body.internal_id;
+            create.mutate(body, { onSuccess: () => target.reset() });
           }}
         >
           <label>
-            Full name
-            <input name="full_name" required />
+            Verified Clerk user ID
+            <input name="clerk_user_id" required pattern="user_[A-Za-z0-9]+" />
           </label>
           <label>
-            Email
-            <input type="email" name="email" required />
-          </label>
-          <label>
-            Initial password
-            <input
-              type="password"
-              minLength={14}
-              autoComplete="new-password"
-              name="password"
-              required
-            />
-          </label>
-          <label>
-            Role
-            <select name="role">
-              <option>READ_ONLY</option>
-              <option>REVIEWER</option>
-              <option>ADMIN</option>
+            Membership
+            <select name="internal_id">
+              <option value="">New read-only member</option>
+              {users.data
+                ?.filter(
+                  (u) => !u.clerk_user_id && u.is_active && u.role !== "ADMIN",
+                )
+                .map((u) => (
+                  <option key={u.id} value={u.id}>
+                    Link {u.email} · {u.role}
+                  </option>
+                ))}
             </select>
           </label>
-          <button>Add member</button>
+          <small>
+            Confirm the subject in Clerk before linking. Existing roles are
+            preserved. Administrator linking requires the operator command.
+          </small>
+          <button disabled={create.isPending}>Grant access</button>
+          {create.isSuccess && <p role="status">Identity linked.</p>}
         </form>
       </section>
       <section>
@@ -134,19 +197,21 @@ export function Users() {
         {users.data?.map((u) => (
           <article key={u.id}>
             {u.email} · {u.role} · {u.is_active ? "Active" : "Disabled"}{" "}
+            <small>
+              {u.clerk_user_id || "Unlinked"} · {u.id}
+            </small>
             {me?.id !== u.id && (
               <div className="tools">
                 <button
+                  disabled={update.isPending}
                   onClick={() =>
                     update.mutate({ ...u, is_active: !u.is_active })
                   }
                 >
                   {u.is_active ? "Disable" : "Activate"}
                 </button>
-                <button onClick={() => update.mutate(u)}>
-                  Revoke sessions
-                </button>
                 <select
+                  disabled={!u.clerk_user_id || update.isPending}
                   aria-label={"Role for " + u.email}
                   value={u.role}
                   onChange={(e) =>
@@ -156,9 +221,7 @@ export function Users() {
                     })
                   }
                 >
-                  <option>READ_ONLY</option>
-                  <option>REVIEWER</option>
-                  <option>ADMIN</option>
+                  <Roles />
                 </select>
               </div>
             )}

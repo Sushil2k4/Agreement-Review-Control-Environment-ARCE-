@@ -69,15 +69,13 @@ try {
   await page.screenshot({ path: "../.local/workspace.png", fullPage: true });
   const original = page.url();
   await page.getByText("Upload new version").click();
-  await page
-    .locator("input[type=file]")
-    .setInputFiles({
-      name: "revised.txt",
-      mimeType: "text/plain",
-      buffer: Buffer.from(
-        buffer.toString().replace("12 calendar", "18 calendar"),
-      ),
-    });
+  await page.locator("input[type=file]").setInputFiles({
+    name: "revised.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from(
+      buffer.toString().replace("12 calendar", "18 calendar"),
+    ),
+  });
   await page.getByRole("button", { name: "Upload and analyze" }).click();
   await page.getByText("Compare v1 → v2").waitFor();
   await page.getByText("modified", { exact: true }).waitFor();
