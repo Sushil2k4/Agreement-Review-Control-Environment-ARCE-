@@ -3,18 +3,15 @@ import { ClerkProvider } from "@clerk/react";
 import { BrowserRouter } from "react-router-dom";
 import App from "./App";
 import "./style.css";
+import { applyTheme, useTheme, type Theme } from "./theme";
+try {
+  applyTheme((localStorage.getItem("arce-appearance") as Theme) || "dark");
+} catch {}
 const publishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 createRoot(document.getElementById("root")!).render(
   publishableKey?.startsWith("pk_") ? (
     <BrowserRouter>
-      <ClerkProvider
-        publishableKey={publishableKey}
-        signInUrl="/sign-in"
-        signUpUrl="/sign-up"
-        afterSignOutUrl="/sign-in"
-      >
-        <App />
-      </ClerkProvider>
+      <IdentityProvider />
     </BrowserRouter>
   ) : (
     <main role="alert">
@@ -23,3 +20,41 @@ createRoot(document.getElementById("root")!).render(
     </main>
   ),
 );
+
+function IdentityProvider() {
+  const dark = useTheme() === "dark";
+  return (
+    <ClerkProvider
+      localization={{
+        signIn: {
+          start: { title: "Sign in to ARCE", titleCombined: "Sign in to ARCE" },
+        },
+        signUp: {
+          start: {
+            title: "Create your ARCE account",
+            titleCombined: "Create your ARCE account",
+          },
+        },
+      }}
+      appearance={{
+        variables: {
+          fontFamily: "Manrope Variable, sans-serif",
+          colorPrimary: dark ? "#efbd84" : "#834416",
+          colorBackground: dark ? "#1a1a1e" : "#fffefa",
+          colorForeground: dark ? "#f6f2ee" : "#242126",
+          colorMutedForeground: dark ? "#c3bdb8" : "#655f5a",
+          colorInput: dark ? "#121215" : "#fff",
+          colorInputForeground: dark ? "#fff" : "#242126",
+          colorPrimaryForeground: dark ? "#261705" : "#fff",
+          borderRadius: "0.65rem",
+        },
+      }}
+      publishableKey={publishableKey}
+      signInUrl="/sign-in"
+      signUpUrl="/sign-up"
+      afterSignOutUrl="/sign-in"
+    >
+      <App />
+    </ClerkProvider>
+  );
+}

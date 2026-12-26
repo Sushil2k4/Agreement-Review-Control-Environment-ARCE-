@@ -24,7 +24,10 @@ import {
   type Agreement,
 } from "./api";
 import { Badge, State, Pager, Select, Timeline, stamp } from "./shared";
-import Workspace from "./Workspace";
+import { useAppearance } from "./theme";
+import { Shell } from "./Shell";
+import { lazy, Suspense } from "react";
+const Workspace = lazy(() => import("./Workspace"));
 import { useForm } from "react-hook-form";
 
 function Register({
@@ -419,51 +422,20 @@ function Policies() {
     </>
   );
 }
-import { Session, Account, Users, useMember } from "./Session";
+import { Session, Users, useMember } from "./Session";
 export default function App() {
+  useAppearance();
   return (
     <Session>
-      <Shell />
+      <RoutesView />
     </Session>
   );
 }
-function Shell() {
+function RoutesView() {
   const member = useMember();
   return (
-    <>
-      <header>
-        <nav>
-          <Link className="brand" to="/">
-            <Layers />
-            ARCE
-          </Link>
-          {(
-            [
-              ["Overview", "/", LayoutDashboard],
-              ["Agreements", "/agreements", Files],
-              ["Findings", "/findings", FileSearch],
-              ["Playbook", "/policies", BookOpen],
-            ] as const
-          ).map(([name, path, Icon]) => (
-            <NavLink key={path} to={path}>
-              <Icon size={16} />
-              {name}
-            </NavLink>
-          ))}
-          {member?.role === "ADMIN" && <NavLink to="/users">Access</NavLink>}
-          <Account />
-        </nav>
-      </header>
-      <main>
-        <div className="top">
-          <small>Agreement Review &amp; Control Environment</small>
-          {member?.role !== "READ_ONLY" && (
-            <Link className="primary" to="/new">
-              <Plus size={16} />
-              New agreement
-            </Link>
-          )}
-        </div>
+    <Shell>
+      <Suspense fallback={<p role="status">Opening document…</p>}>
         <Routes>
           <Route path="/" element={<Home />} />
           {member?.role === "ADMIN" && (
@@ -478,7 +450,7 @@ function Shell() {
           <Route path="/policies" element={<Policies />} />
           <Route path="*" element={<p>Page unavailable.</p>} />
         </Routes>
-      </main>
-    </>
+      </Suspense>
+    </Shell>
   );
 }

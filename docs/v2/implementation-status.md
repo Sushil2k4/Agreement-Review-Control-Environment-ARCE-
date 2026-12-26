@@ -1,4 +1,20 @@
-# Delivery record
+# ARCE 2.1 delivery record
+
+The Clerk upgrade branches from b0be9f1. See the [migration plan](clerk-migration-plan.md) for rollback and [setup](clerk-authentication.md) for operator access. No test identities were linked to the original deployment.
+
+| Check | Observed result |
+| --- | --- |
+| Backend | 63 pytest cases passed. Ruff passed. SDK verification used generated local keys with simulated directory and session lookups. |
+| Frontend | 14 Vitest cases passed. TypeScript and Vite production build succeeded. npm audit reported zero vulnerabilities. |
+| Real Clerk development instance | On a restored database, Chrome authenticated an administrator, reviewer and reader through Clerk test tickets. Admin admitted members and changed a role. The reviewer uploaded, analyzed, overrode, reloaded, compared versions and inspected history. Audit verification succeeded and a prior token returned 401 after logout. |
+| Repeat run | One account switch returned an unexpected 401. After allowing the SDK's five-second issuance tolerance with strict expiry and a regression test, the full rerun passed. The original cause was not independently established. |
+| PostgreSQL concurrency | Three successful writes, one duplicate conflict. Verified the rehearsal chain from 27 to 32 events. |
+| Original deployment | Both migrations reached v21_retire. Alembic reported no pending model changes. Nine table digests matched, excluding the retired password and new subject fields. Preserved 3 users, 6 contracts, 7 versions, 7 documents, 52 clauses, 6 policies, 11 findings, 10 events and one audit head. Chain verification passed. |
+| Live access boundary | Sign-in and sign-up rendered. An unlinked Clerk user received 403 and saw their own subject. Anonymous membership, agreements, users and schema calls returned 401. Legacy login and logout returned 404. Health and readiness returned 200. |
+
+Tests excluded production credentials, manual email delivery, social providers and sustained load. Live session and account checks add network latency and require Clerk availability. This remains a single shared workspace. Historical credential backups need private storage.
+
+## Historical ARCE 2.0 delivery record
 
 | Phase | Files and checks |
 | --- | --- |

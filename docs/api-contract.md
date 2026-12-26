@@ -1,12 +1,12 @@
-# ARCE 2.0 access and version changes
+# ARCE 2.1 HTTP contract
 
-Use /api/v1. POST /auth/login with email and password. Store the returned session cookie in a cookie jar. Supply the X-ARCE header with value 1 on every write including login and logout. GET /auth/me for the active profile. POST /auth/logout revokes the session. Unauthenticated protected calls return 401. Unauthorized roles or missing write protection return 403. Exceeded rate limits return 429.
+Use /api/v1 with `Authorization: Bearer <Clerk session token>`. Health and readiness are public. GET /auth/me resolves the active profile. Sign-in and sign-out happen in Clerk. Invalid authentication returns 401, denied access 403, rate limiting 429 and provider outages 503.
 
-Review requests now accept only status and justification. Actor identity comes from the current session. Administrators have GET and POST /users, PUT /users/{id} with role and is_active, and GET /audit/verify. Every access update revokes the target's sessions.
+Administrators may GET /users, POST /users with clerk_user_id and optional internal_id, PUT /users/{id} with role and is_active, GET /audit/verify and GET /openapi.json. Local access changes apply on the next call. The actor comes from the resolved membership.
 
 Use GET /contracts/{id}/versions and POST /contracts/{id}/versions?base=N for a complete replacement. GET /contracts/{id}/versions/{number}/compare compares to the preceding revision. GET /clauses/{id} reads a source span. Optional version_id filters on clauses, findings and version lists select historical evidence. GET /ready probes storage and GET /health is liveness. The generated /openapi.json describes wire fields.
 
-# HTTP contract
+## Domain endpoints
 Under /api/v1 return JSON with UUID identifiers and UTC timestamps. Paginated lists take limit (1–100) and offset (>=0) and return items and total. Errors carry detail. Invalid input 422, missing resource 404, duplicate or illegal transition 409, oversized document 413, unsupported format 415.
 
 - GET /health and /overview for liveness and aggregate counts.
@@ -15,7 +15,7 @@ Under /api/v1 return JSON with UUID identifiers and UTC timestamps. Paginated li
 - GET and POST /policies, PUT /policies/{id} with current version.
 - GET /findings by contract_id, severity, category and status or GET /findings/{id}. POST /findings/{id}/review with status and optional justification subject to lifecycle rules.
 
-Creation returns 201. Successful reads and transitions return 200. Generated /openapi.json is the field-level contract.
+Creation returns 201. Successful reads and transitions return 200.
 
 The findings filter accepts status=OPEN for PENDING and IN_REVIEW combined. GET /overview returns agreements, awaiting, open, high, recent and activity. High counts only open high-severity findings. Attachment size limits apply to file bytes. The web proxy also limits the entire multipart request to 6 MiB.
 

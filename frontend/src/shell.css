@@ -1,0 +1,274 @@
+.desk {
+  display: grid;
+  grid-template-columns: var(--rail) minmax(0, 1fr);
+  transition: grid-template-columns var(--mid) var(--ease);
+}
+.skip {
+  position: fixed;
+  left: 10px;
+  top: -100px;
+  z-index: var(--overlay);
+  background: var(--panel);
+  padding: 10px;
+}
+.skip:focus {
+  top: 10px;
+}
+.rail {
+  height: 100dvh;
+  position: sticky;
+  top: 0;
+  background:
+    linear-gradient(160deg, var(--ambient), transparent 24%), var(--nav);
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  padding: 0 14px;
+}
+.logo {
+  height: 82px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+}
+.logo:hover,
+nav a:hover {
+  text-decoration: none;
+}
+nav small,
+.palette small,
+.eyebrow {
+  text-transform: uppercase;
+  font-size: 10.5px;
+  font-weight: 750;
+  letter-spacing: 0.15em;
+  margin: 32px 14px 12px;
+  color: var(--fine);
+}
+nav a,
+.identity,
+.bar,
+.crumb,
+.account,
+.finder kbd,
+.palette button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+nav a {
+  color: var(--muted);
+  margin: 4px 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-weight: 600;
+  border: 1px solid transparent;
+  transition: background-color var(--fast);
+}
+nav a:hover {
+  background: var(--raised);
+  color: var(--ink);
+}
+nav a.active {
+  color: var(--accent);
+  background: linear-gradient(
+    105deg,
+    color-mix(in srgb, var(--accent) 17%, transparent),
+    var(--wash)
+  );
+  border-color: color-mix(in srgb, var(--accent) 16%, transparent);
+  box-shadow: inset 2px 0 var(--accent);
+}
+.identity {
+  margin-top: auto;
+  color: var(--muted);
+  padding: 24px 12px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.identity small,
+.account small {
+  margin: 0;
+  font-size: 11px;
+}
+.bar {
+  height: 74px;
+  padding-inline: var(--pad);
+  border-bottom: 1px solid var(--line);
+  gap: 14px;
+}
+.crumb {
+  gap: 9px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.crumb span,
+.finder {
+  color: var(--muted);
+}
+.finder {
+  margin-left: auto;
+  justify-content: start;
+  width: clamp(210px, 23vw, 350px);
+  font-weight: 500;
+  background: var(--field);
+  border-color: var(--line);
+  padding: 7px 10px;
+}
+.finder kbd {
+  margin-left: auto;
+  gap: 4px;
+  font-size: 11px;
+  border-radius: 5px;
+  background: var(--raised);
+  padding: 2px 6px;
+}
+.account {
+  border-left: 1px solid var(--line);
+  padding-left: 18px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.account > div:last-child {
+  max-width: 150px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.account .cl-avatarBox {
+  width: 34px;
+  height: 34px;
+}
+.desk main {
+  max-width: 1670px;
+  margin: auto;
+  padding: 32px var(--pad) 60px;
+  animation: arrive var(--mid) var(--ease);
+}
+main:focus {
+  outline: none;
+}
+.create {
+  float: right;
+  margin-left: 14px;
+}
+.desk main > h1 {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  margin-bottom: 22px;
+}
+.desk main > section {
+  clear: both;
+}
+.mobile {
+  display: none;
+}
+.palette {
+  padding: 0 18px 18px;
+}
+.palette input {
+  width: 100%;
+  margin-bottom: 12px;
+}
+.palette button {
+  width: 100%;
+  text-align: left;
+  justify-content: start;
+  background: none;
+  border: none;
+}
+.palette button:hover,
+.palette button:focus {
+  background: var(--wash);
+}
+.palette small {
+  margin: 14px 10px 4px;
+}
+.drawer {
+  margin: 0;
+  height: 100dvh;
+  max-height: 100dvh;
+  width: min(310px, 94vw);
+  border-radius: 0;
+  padding: 0 14px;
+}
+.drawer h2 {
+  padding: 10px;
+}
+.compact {
+  --rail: 78px;
+}
+.compact .rail :is(nav span, .identity div, nav small) {
+  display: none;
+}
+.compact .word {
+  font-size: 0;
+  gap: 0;
+}
+.compact .logo {
+  padding: 6px;
+}
+@media (max-width: 1100px) {
+  .desk {
+    --rail: 78px;
+  }
+  .rail :is(nav span, .identity div, nav small),
+  .shrink {
+    display: none;
+  }
+  .rail .word {
+    font-size: 0;
+    gap: 0;
+  }
+  .rail .logo {
+    padding: 6px;
+  }
+}
+@media (max-width: 800px) {
+  .desk {
+    display: block;
+  }
+  .rail,
+  .account > div:last-child {
+    display: none;
+  }
+  .mobile {
+    display: flex;
+  }
+  .bar {
+    gap: 6px;
+    height: 62px;
+  }
+  .account {
+    padding-left: 9px;
+  }
+  .desk main {
+    padding-top: 22px;
+  }
+}
+@media (max-width: 660px) {
+  .finder span,
+  .finder kbd,
+  .crumb > span,
+  .crumb > svg {
+    display: none;
+  }
+  .finder {
+    width: 38px;
+    border-color: transparent;
+    background: transparent;
+  }
+  .create {
+    float: none;
+    margin: 0 0 16px;
+  }
+  .desk main > h1 {
+    min-height: unset;
+    margin-bottom: 16px;
+  }
+  .bar {
+    padding-inline: 8px;
+  }
+}

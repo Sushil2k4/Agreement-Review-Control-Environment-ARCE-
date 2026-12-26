@@ -9,7 +9,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { SignIn, SignUp, UserButton, useAuth } from "@clerk/react";
 import { Navigate, useLocation } from "react-router-dom";
 import { z } from "zod";
-import { connectSession, request, useRead, useWrite } from "./api";
+import { ApiError, connectSession, request, useRead, useWrite } from "./api";
+import { Gate, Boot } from "./Gate";
 import { Verify } from "./Versions";
 
 const profile = z.object({
@@ -38,7 +39,7 @@ export function Session({ children }: { children: ReactNode }) {
   const url = destination(new URLSearchParams(search).get("returnTo"));
   const signUp = /^\/sign-up(\/|$)/.test(pathname);
   const authRoute = signUp || /^\/sign-in(\/|$)/.test(pathname);
-  if (!isLoaded) return <main role="status">Checking session…</main>;
+  if (!isLoaded) return <Boot>Checking session…</Boot>;
   if (!isSignedIn) {
     if (!authRoute)
       return (
@@ -50,8 +51,7 @@ export function Session({ children }: { children: ReactNode }) {
         />
       );
     return (
-      <main className="grid justify-center mt-16">
-        <h1>ARCE · Agreement review</h1>
+      <Gate>
         {signUp ? (
           <SignUp
             routing="path"
@@ -67,7 +67,7 @@ export function Session({ children }: { children: ReactNode }) {
             forceRedirectUrl={url}
           />
         )}
-      </main>
+      </Gate>
     );
   }
   if (authRoute) return <Navigate replace to={url} />;
@@ -88,11 +88,14 @@ function Authenticated({ children }: { children: ReactNode }) {
   }, [cache, getToken]);
   if (expired)
     return (
-      <main role="alert">
-        Session unavailable. Sign out and sign in again. <UserButton />
-      </main>
+      <Gate>
+        <section>
+          <p role="alert">Session unavailable. Sign out and sign in again.</p>{" "}
+          <UserButton />
+        </section>
+      </Gate>
     );
-  if (!ready) return <main role="status">Loading workspace…</main>;
+  if (!ready) return <Boot>Loading workspace…</Boot>;
   return (
     <QueryClientProvider client={cache}>
       <Membership>{children}</Membership>
@@ -100,29 +103,39 @@ function Authenticated({ children }: { children: ReactNode }) {
   );
 }
 function Membership({ children }: { children: ReactNode }) {
+  const { userId } = useAuth();
   const me = useRead("auth/me", profile);
-  if (me.isPending) return <main role="status">Checking access…</main>;
+  if (me.isPending) return <Boot>Checking access…</Boot>;
   if (me.error)
     return (
-      <main>
+      <Gate>
         <section>
           <h2>
             Workspace access <UserButton />
           </h2>
           <p role="alert">{me.error.message}</p>
+          {me.error instanceof ApiError && me.error.status === 403 && (
+            <article>
+              Signed in to Clerk. Share this user ID with your workspace
+              administrator to request access.<small>{userId}</small>
+            </article>
+          )}
           <button onClick={() => me.refetch()}>Retry</button>
         </section>
-      </main>
+      </Gate>
     );
   return <Context.Provider value={me.data}>{children}</Context.Provider>;
 }
 export function Account() {
   const user = useMember();
   return (
-    <span>
-      {user?.full_name} · {user?.role}
+    <div className="account">
       <UserButton />
-    </span>
+      <div>
+        {user?.full_name}
+        <small>{user?.role.replaceAll("_", " ")}</small>
+      </div>
+    </div>
   );
 }
 function Roles() {

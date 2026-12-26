@@ -125,7 +125,8 @@ def authenticate(request: Request) -> Identity:
         jwt_key=key,
         authorized_parties=parties,
         accepts_token=["session_token"],
-        clock_skew_in_ms=0,
+        # Allow small issuer clock differences on issuance, but never extend expiry.
+        clock_skew_in_ms=5000,
     )
     try:
         state = sdk.authenticate_request(req, options)
@@ -135,7 +136,9 @@ def authenticate(request: Request) -> Identity:
         raise HTTPException(401, INVALID)
     claims = state.payload
     if (
-        claims.get("iss") != issuer
+        type(claims.get("exp")) is not int
+        or claims["exp"] <= time.time()
+        or claims.get("iss") != issuer
         or claims.get("azp") not in parties
         or (browser and browser != claims["azp"])
         or claims.get("sts", "active") != "active"
