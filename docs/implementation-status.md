@@ -7,3 +7,5 @@
 5. Complete review, audit and Compose verification.
 
 Limitations include heuristic parsing and trusted local use.
+
+Phase 1 complete. backend/app, migrations, tests, lock and sample_data added. 8 tests passed with one upstream deprecation warning. SQLite upgrade and Alembic check passed. Searchable PDF only. Next implement rules and seed loading.

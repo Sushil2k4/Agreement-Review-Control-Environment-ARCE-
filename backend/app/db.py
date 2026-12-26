@@ -1,0 +1,104 @@
+import os
+from datetime import datetime, timezone
+from uuid import UUID, uuid4
+from typing import Iterator
+from sqlalchemy import create_engine, ForeignKey, JSON, DateTime, CheckConstraint
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import DeclarativeBase, Mapped as M, mapped_column as col, Session
+
+engine = create_engine(os.environ["DATABASE_URL"], pool_pre_ping=True)
+
+
+def session() -> Iterator[Session]:
+    with Session(engine, expire_on_commit=False) as db:
+        yield db
+
+
+def now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class Base(DeclarativeBase):
+    id: M[UUID] = col(primary_key=True, default=uuid4)
+    created_at: M[datetime] = col(DateTime(timezone=True), default=now, index=True)
+
+
+class Contract(Base):
+    __tablename__ = "contracts"
+    name: M[str]
+    title: M[str | None]
+    parties: M[str | None]
+    effective: M[str | None]
+    expiration: M[str | None]
+    law: M[str | None]
+    status: M[str] = col(default="DRAFT", index=True)
+    updated: M[datetime] = col(DateTime(timezone=True), default=now, onupdate=now)
+    analysis: M[str] = col(default="Not run")
+
+
+class Child:
+    contract_id: M[UUID] = col(ForeignKey("contracts.id"), index=True)
+
+
+class Document(Child, Base):
+    __tablename__ = "contract_documents"
+    filename: M[str]
+    digest: M[str] = col(unique=True)
+    pages: M[list[str]] = col(JSON().with_variant(JSONB(), "postgresql"))
+
+
+class Clause(Child, Base):
+    __tablename__ = "clauses"
+    document_id: M[UUID] = col(ForeignKey("contract_documents.id"), index=True)
+    position: M[int]
+    category: M[str] = col(index=True)
+    original: M[str]
+    normalized: M[str]
+    section: M[str]
+    page: M[int | None]
+    confidence: M[float]
+    uncertain: M[bool]
+
+
+class Policy(Base):
+    __tablename__ = "policy_rules"
+    code: M[str] = col(unique=True)
+    name: M[str]
+    category: M[str]
+    description: M[str]
+    requirement: M[str]
+    severity: M[str]
+    active: M[bool] = col(default=True)
+    version: M[int] = col(default=1)
+    kind: M[str]
+    threshold: M[int | None]
+
+
+class Finding(Child, Base):
+    __tablename__ = "findings"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('PENDING','IN_REVIEW','ACCEPTED','REJECTED','OVERRIDDEN')"
+        ),
+    )
+    clause_id: M[UUID | None] = col(ForeignKey("clauses.id"), index=True)
+    policy_id: M[UUID] = col(ForeignKey("policy_rules.id"), index=True)
+    policy_ref: M[str]
+    category: M[str] = col(index=True)
+    severity: M[str] = col(index=True)
+    description: M[str]
+    expected: M[str]
+    observed: M[str | None]
+    evidence: M[str]
+    method: M[str]
+    status: M[str] = col(default="PENDING", index=True)
+
+
+class Event(Child, Base):
+    __tablename__ = "review_events"
+    finding_id: M[UUID | None] = col(ForeignKey("findings.id"), index=True)
+    action: M[str]
+    previous: M[str | None]
+    current: M[str]
+    justification: M[str | None]
+    actor: M[str]

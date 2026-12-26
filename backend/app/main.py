@@ -1,0 +1,146 @@
+from typing import Annotated, Literal
+from uuid import UUID
+from fastapi import FastAPI, Depends, Query, UploadFile, Request, HTTPException
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from sqlalchemy import select, func, or_, Select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+from app.db import session, Contract, Clause, Document, Finding
+from app.schemas import Agreement, Create, Detail, FileInfo, Segment, Page, Error
+from app.ingestion import ingest, LIMIT
+
+app = FastAPI(
+    title="ARCE",
+    version="1.0",
+    responses={i: {"model": Error} for i in (404, 409, 413, 415, 422)},
+)
+V = "/api/v1"
+DB = Annotated[Session, Depends(session)]
+
+
+class Window:
+    def __init__(
+        self,
+        limit: Annotated[int, Query(ge=1, le=100)] = 50,
+        offset: Annotated[int, Query(ge=0)] = 0,
+    ):
+        self.limit, self.offset = limit, offset
+
+    def read[T](self, db: Session, stmt: Select, model: type[T]) -> Page[T]:
+        total = db.scalar(
+            select(func.count()).select_from(stmt.order_by(None).subquery())
+        )
+        return Page[model](
+            items=[
+                model.model_validate(x)
+                for x in db.scalars(stmt.limit(self.limit).offset(self.offset))
+            ],
+            total=total,
+        )
+
+
+Paging = Annotated[Window, Depends()]
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid(request: Request, exc: RequestValidationError) -> JSONResponse:
+    issue = exc.errors()[0]
+    return JSONResponse({"detail": f"{issue['loc'][-1]} — {issue['msg']}"}, 422)
+
+
+@app.exception_handler(IntegrityError)
+async def conflict(request: Request, exc: IntegrityError) -> JSONResponse:
+    return JSONResponse({"detail": "Duplicate document or conflicting record"}, 409)
+
+
+def get_contract(db: Session, id: UUID, lock: bool = False) -> Contract:
+    c = db.get(Contract, id, with_for_update=lock)
+    if not c:
+        raise HTTPException(404, "Agreement not found")
+    return c
+
+
+def draft(db: Session, id: UUID) -> Contract:
+    c = get_contract(db, id, True)
+    if c.status != "DRAFT":
+        raise HTTPException(409, "Analysis already finalized")
+    return c
+
+
+@app.get(V + "/health")
+def health(db: DB) -> dict[str, str]:
+    db.execute(select(1))
+    return {"status": "ok"}
+
+
+@app.post(V + "/contracts", status_code=201)
+def create(body: Create, db: DB) -> Agreement:
+    c = Contract(name=body.name)
+    db.add(c)
+    db.commit()
+    return Agreement.model_validate(c)
+
+
+@app.get(V + "/contracts")
+def contracts(
+    db: DB,
+    page: Paging,
+    q: str = "",
+    status: Literal["DRAFT", "AWAITING_REVIEW", "REVIEWED", "NO_FLAGS"] | None = None,
+) -> Page[Agreement]:
+    stmt = select(Contract).order_by(Contract.updated.desc(), Contract.id)
+    if status:
+        stmt = stmt.where(Contract.status == status)
+    if q:
+        stmt = stmt.where(
+            or_(
+                Contract.name.icontains(q, autoescape=True),
+                Contract.parties.icontains(q, autoescape=True),
+            )
+        )
+    result = page.read(db, stmt, Agreement)
+    counts = dict(
+        db.execute(
+            select(Finding.contract_id, func.count())
+            .where(Finding.contract_id.in_([x.id for x in result.items]))
+            .group_by(Finding.contract_id)
+        ).all()
+    )
+    for item in result.items:
+        item.finding_count = counts.get(item.id, 0)
+    return result
+
+
+@app.get(V + "/contracts/{contract_id}")
+def detail(contract_id: UUID, db: DB) -> Detail:
+    result = Detail.model_validate(get_contract(db, contract_id))
+    result.documents = [
+        FileInfo.model_validate(x)
+        for x in db.scalars(select(Document).where(Document.contract_id == contract_id))
+    ]
+    result.finding_count = db.scalar(
+        select(func.count()).where(Finding.contract_id == contract_id)
+    )
+    return result
+
+
+@app.post(V + "/contracts/{contract_id}/documents", status_code=201)
+def upload(contract_id: UUID, file: UploadFile, db: DB) -> FileInfo:
+    doc = ingest(
+        db, draft(db, contract_id), file.filename or "", file.file.read(LIMIT + 1)
+    )
+    db.commit()
+    return FileInfo.model_validate(doc)
+
+
+@app.get(V + "/contracts/{contract_id}/clauses")
+def clauses(contract_id: UUID, db: DB, page: Paging) -> Page[Segment]:
+    get_contract(db, contract_id)
+    return page.read(
+        db,
+        select(Clause)
+        .where(Clause.contract_id == contract_id)
+        .order_by(Clause.document_id, Clause.position),
+        Segment,
+    )

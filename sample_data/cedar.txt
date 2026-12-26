@@ -1,0 +1,24 @@
+Cedar Processing Agreement
+Parties: North Quay Mutual and Cedar Systems
+Effective date: 2026-04-01
+Expiration date: 2025-03-31
+
+1. Services
+Cedar Systems shall deliver monthly service reports and maintain a designated contact for North Quay Mutual.
+
+2. Confidentiality
+Each party shall protect confidential materials during the term and for three years thereafter.
+
+3. Payment Terms
+Undisputed invoices are due within 20 days of receipt.
+
+4. Termination
+Either party may terminate for convenience on 10 calendar days' written notice.
+
+5. Liability
+Aggregate liability is capped at USD 200000.
+
+6. Governing law: New York
+
+7. Audit Rights
+North Quay Mutual may audit service records annually on reasonable notice.
