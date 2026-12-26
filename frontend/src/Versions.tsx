@@ -324,7 +324,9 @@ export function Verify() {
     <section>
       <h2>
         Audit integrity
-        <button onClick={() => status.refetch()}>Verify again</button>
+        <button disabled={status.isFetching} onClick={() => status.refetch()}>
+          {status.isFetching ? "Verifying…" : "Verify again"}
+        </button>
       </h2>
       <State query={status}>
         {(v) =>

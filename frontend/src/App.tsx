@@ -22,6 +22,7 @@ import { Badge, State, Pager, Select, stamp } from "./shared";
 import { useAppearance } from "./theme";
 import { Shell } from "./Shell";
 import { lazy, Suspense } from "react";
+const Users = lazy(() => import("./Users"));
 const Workspace = lazy(() => import("./Workspace"));
 import { useForm } from "react-hook-form";
 
@@ -396,7 +397,7 @@ function Policies() {
     </>
   );
 }
-import { Session, Users, useMember } from "./Session";
+import { Session, useMember } from "./Session";
 export default function App() {
   useAppearance();
   return (
