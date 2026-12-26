@@ -5,7 +5,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db import Clause, Contract, Event, Finding, Policy, User, now
+from app.db import Clause, Contract, Event, Finding, Policy, User, now, version
 from app.retrieval import assist
 
 
@@ -177,7 +177,16 @@ def check(p: Policy, c: Contract, rows: list[Clause]) -> list[Finding]:
 
 
 def analyze(db: Session, c: Contract, user: User | None = None) -> None:
-    rows = list(db.scalars(select(Clause).where(Clause.contract_id == c.id)))
+    if not db.scalar(select(Clause.id).where(Clause.contract_id == c.id).limit(1)):
+        raise HTTPException(409, "Attach a document first")
+    v = version(db, c)
+    rows = list(
+        db.scalars(
+            select(Clause)
+            .where(Clause.version_id == v.id)
+            .order_by(Clause.document_id, Clause.position)
+        )
+    )
     if not rows:
         raise HTTPException(409, "Attach a document first")
     policies = list(db.scalars(select(Policy).where(Policy.active)))
@@ -194,9 +203,26 @@ def analyze(db: Session, c: Contract, user: User | None = None) -> None:
         )
         item.observed = quote
         issues.append(item)
+    for issue in issues:
+        issue.version_id = v.id
     db.add_all(issues)
     c.status = "AWAITING_REVIEW" if issues else "NO_FLAGS"
 
+    v.status = c.status
+    v.snapshot = {
+        k: getattr(c, k)
+        for k in ("title", "parties", "effective", "expiration", "law", "analysis")
+    }
+    v.snapshot["policies"] = [
+        dict(
+            code=p.code,
+            category=p.category,
+            kind=p.kind,
+            version=p.version,
+            expected=expectation(p) + " " + p.requirement,
+        )
+        for p in policies
+    ]
     db.add(
         Event(
             contract_id=c.id,

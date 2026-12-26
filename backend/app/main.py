@@ -17,7 +17,19 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth import Admin, Writer, current, router
-from app.db import Clause, Contract, Document, Event, Finding, Policy, now, session
+from app.db import (
+    Clause,
+    Contract,
+    Document,
+    Event,
+    Finding,
+    Policy,
+    Version,
+    active_versions,
+    now,
+    session,
+    version,
+)
 from app.ingestion import LIMIT, ingest
 from app.rules import analyze
 from app.schemas import (
@@ -37,6 +49,7 @@ from app.schemas import (
     Segment,
     Severity,
     Status,
+    VersionView,
 )
 
 app = FastAPI(
@@ -136,7 +149,10 @@ def contracts(
     counts = dict(
         db.execute(
             select(Finding.contract_id, func.count())
-            .where(Finding.contract_id.in_([x.id for x in result.items]))
+            .where(
+                Finding.version_id.in_(active_versions()),
+                Finding.contract_id.in_([x.id for x in result.items]),
+            )
             .group_by(Finding.contract_id)
         ).all()
     )
@@ -150,10 +166,18 @@ def detail(contract_id: UUID, db: DB) -> Detail:
     result = Detail.model_validate(get_contract(db, contract_id))
     result.documents = [
         FileInfo.model_validate(x)
-        for x in db.scalars(select(Document).where(Document.contract_id == contract_id))
+        for x in db.scalars(
+            select(Document).where(
+                Document.contract_id == contract_id,
+                Document.version_id.in_(active_versions()),
+            )
+        )
     ]
     result.finding_count = db.scalar(
-        select(func.count()).where(Finding.contract_id == contract_id)
+        select(func.count()).where(
+            Finding.contract_id == contract_id,
+            Finding.version_id.in_(active_versions()),
+        )
     )
     return result
 
@@ -161,19 +185,26 @@ def detail(contract_id: UUID, db: DB) -> Detail:
 @protected.post(V + "/contracts/{contract_id}/documents", status_code=201)
 def upload(user: Writer, contract_id: UUID, file: UploadFile, db: DB) -> FileInfo:
     doc = ingest(
-        db, draft(db, contract_id), file.filename or "", file.file.read(LIMIT + 1)
+        db, draft(db, contract_id), file.filename or "", file.file.read(LIMIT + 1), user
     )
     db.commit()
     return FileInfo.model_validate(doc)
 
 
 @protected.get(V + "/contracts/{contract_id}/clauses")
-def clauses(contract_id: UUID, db: DB, page: Paging) -> Page[Segment]:
+def clauses(
+    contract_id: UUID, db: DB, page: Paging, version_id: UUID | None = None
+) -> Page[Segment]:
     get_contract(db, contract_id)
     return page.read(
         db,
         select(Clause)
-        .where(Clause.contract_id == contract_id)
+        .where(
+            Clause.contract_id == contract_id,
+            Clause.version_id == version_id
+            if version_id
+            else Clause.version_id.in_(active_versions()),
+        )
         .order_by(Clause.document_id, Clause.position),
         Segment,
     )
@@ -220,11 +251,20 @@ def findings(
     db: DB,
     page: Paging,
     contract_id: UUID | None = None,
+    version_id: UUID | None = None,
     status: Status | Literal["OPEN"] | None = None,
     category: Category | None = None,
     severity: Severity | None = None,
 ) -> Page[Issue]:
-    stmt = select(Finding).order_by(Finding.created_at.desc(), Finding.id)
+    stmt = (
+        select(Finding)
+        .where(
+            Finding.version_id == version_id
+            if version_id
+            else Finding.version_id.in_(active_versions())
+        )
+        .order_by(Finding.created_at.desc(), Finding.id)
+    )
     if status == "OPEN":
         stmt = stmt.where(Finding.status.in_(["PENDING", "IN_REVIEW"]))
         status = None
@@ -249,7 +289,9 @@ def issue(finding_id: UUID, db: DB) -> Issue:
 
 @protected.get(V + "/overview")
 def overview(db: DB) -> Overview:
-    pending = Finding.status.in_(["PENDING", "IN_REVIEW"])
+    pending = Finding.status.in_(["PENDING", "IN_REVIEW"]) & Finding.version_id.in_(
+        active_versions()
+    )
     return Overview(
         agreements=db.scalar(select(func.count()).select_from(Contract)),
         awaiting=db.scalar(
@@ -271,6 +313,9 @@ def review(user: Writer, finding_id: UUID, body: Decision, db: DB) -> Issue:
         raise HTTPException(404, "Finding not found")
     contract = get_contract(db, parent, True)
     f = db.get(Finding, finding_id, with_for_update=True)
+    v = version(db, contract)
+    if v.id != f.version_id:
+        raise HTTPException(409, "Historical findings are closed")
     if f.status not in ("PENDING", "IN_REVIEW") or f.status == body.status:
         raise HTTPException(409, "Decision no longer available")
     db.add(
@@ -290,10 +335,10 @@ def review(user: Writer, finding_id: UUID, body: Decision, db: DB) -> Issue:
     db.flush()
     if not db.scalar(
         select(func.count()).where(
-            Finding.contract_id == parent, Finding.status.in_(["PENDING", "IN_REVIEW"])
+            Finding.version_id == v.id, Finding.status.in_(["PENDING", "IN_REVIEW"])
         )
     ):
-        contract.status = "REVIEWED"
+        contract.status = v.status = "REVIEWED"
     db.commit()
     return Issue.model_validate(f)
 
@@ -308,6 +353,41 @@ def history(contract_id: UUID, page: Paging, db: DB) -> Page[Activity]:
         .order_by(Event.created_at, Event.id),
         Activity,
     )
+
+
+@protected.get(V + "/contracts/{contract_id}/versions")
+def versions(contract_id: UUID, db: DB, page: Paging) -> Page[VersionView]:
+    get_contract(db, contract_id)
+    result = page.read(
+        db,
+        select(Version)
+        .where(Version.contract_id == contract_id)
+        .order_by(Version.number.desc()),
+        VersionView,
+    )
+    by_id = {v.id: v for v in result.items}
+    for doc in db.scalars(
+        select(Document)
+        .where(Document.version_id.in_(list(by_id)))
+        .order_by(Document.created_at)
+    ):
+        by_id[doc.version_id].files.append(FileInfo.model_validate(doc))
+    return result
+
+
+@protected.post(V + "/contracts/{contract_id}/versions", status_code=201)
+def replace(
+    contract_id: UUID, base: int, file: UploadFile, user: Writer, db: DB
+) -> Detail:
+    c = get_contract(db, contract_id, True)
+    if c.status == "DRAFT" or c.revision != base:
+        raise HTTPException(409, "Analyze the latest draft or refresh before replacing")
+    c.revision += 1
+    c.title = c.effective = c.expiration = c.law = c.parties = None
+    ingest(db, c, file.filename or "", file.file.read(LIMIT + 1), user)
+    analyze(db, c, user)
+    db.commit()
+    return detail(contract_id, db)
 
 
 app.include_router(protected)

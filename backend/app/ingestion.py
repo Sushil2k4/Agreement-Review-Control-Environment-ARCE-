@@ -1,11 +1,13 @@
 import re
 from hashlib import sha256
+from uuid import uuid4
 
 import pymupdf
 from fastapi import HTTPException
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db import Clause, Contract, Document, now
+from app.db import Clause, Contract, Document, User, Version, now
 
 LIMIT = 5 * 1024 * 1024
 PATTERNS = {
@@ -69,12 +71,30 @@ def sections(text: str) -> list[str]:
     ]
 
 
-def ingest(db: Session, c: Contract, filename: str, data: bytes) -> Document:
+def ingest(
+    db: Session, c: Contract, filename: str, data: bytes, user: User | None = None
+) -> Document:
     filename = re.split(r"[\\/]", filename)[-1]
     if "\x00" in filename or len(filename) > 255:
         raise HTTPException(422, "Invalid filename")
     pages = parse(filename, data)
+    v = db.scalar(
+        select(Version).where(Version.contract_id == c.id, Version.number == c.revision)
+    )
+    if not v:
+        v = Version(contract_id=c.id, number=c.revision)
+        db.add(v)
+        db.flush()
+    if v.status != "DRAFT":
+        raise HTTPException(409, "Version sealed")
     doc = Document(
+        version_id=v.id,
+        uploaded_by=user.id if user else None,
+        uploader=user.email if user else "System",
+        size=len(data),
+        storage_ref=uuid4(),
+        content=data,
+        mime="application/pdf" if filename.lower().endswith(".pdf") else "text/plain",
         contract_id=c.id,
         filename=filename,
         digest=sha256(data).hexdigest(),
@@ -113,6 +133,7 @@ def ingest(db: Session, c: Contract, filename: str, data: bytes) -> Document:
                 Clause(
                     contract_id=c.id,
                     document_id=doc.id,
+                    version_id=v.id,
                     position=pos,
                     page=number if filename.lower().endswith(".pdf") else None,
                     section=ref[0] if ref else f"Block {pos}",

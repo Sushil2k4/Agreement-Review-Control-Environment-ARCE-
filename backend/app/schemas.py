@@ -43,6 +43,7 @@ class Record(BaseModel):
 
 
 class Agreement(Record):
+    revision: int
     name: str
     title: str | None
     parties: str | None
@@ -56,6 +57,12 @@ class Agreement(Record):
 
 
 class FileInfo(Record):
+    version_id: UUID
+    uploaded_by: UUID | None
+    uploader: str | None
+    mime: str | None
+    size: int | None
+    storage_ref: UUID | None
     contract_id: UUID
     filename: str
     digest: str
@@ -66,6 +73,7 @@ class Detail(Agreement):
 
 
 class Segment(Record):
+    version_id: UUID
     contract_id: UUID
     document_id: UUID
     position: int
@@ -117,6 +125,7 @@ class RuleView(Rule, Record):
 
 
 class Issue(Record):
+    version_id: UUID
     contract_id: UUID
     clause_id: UUID | None
     policy_id: UUID
@@ -160,3 +169,11 @@ class Decision(Input):
         if self.status in ("REJECTED", "OVERRIDDEN") and not self.justification:
             raise ValueError("Justification required")
         return self
+
+
+class VersionView(Record):
+    contract_id: UUID
+    number: int
+    status: str
+    snapshot: dict
+    files: list[FileInfo] = []
