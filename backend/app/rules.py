@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.db import Clause, Contract, Event, Finding, Policy, User, now, version
 from app.retrieval import assist
+from app.search import retrieve
 
 
 def expectation(p: Policy) -> str:
@@ -194,7 +195,13 @@ def analyze(db: Session, c: Contract, user: User | None = None) -> None:
         raise HTTPException(409, "No active policies")
     issues = [item for p in policies for item in check(p, c, rows)]
 
-    c.analysis, suggestions = assist(rows, policies)
+    hits = retrieve(rows, policies)
+    c.analysis, suggestions = assist(
+        rows,
+        policies,
+        pairs=hits,
+        expectations={p.code: expectation(p) + " " + p.requirement for p in policies},
+    )
     for x, p, quote in suggestions:
         if any(i.policy_id == p.id and i.clause_id == x.id for i in issues):
             continue
@@ -213,6 +220,7 @@ def analyze(db: Session, c: Contract, user: User | None = None) -> None:
         k: getattr(c, k)
         for k in ("title", "parties", "effective", "expiration", "law", "analysis")
     }
+    v.snapshot["retrieval"] = [hit.trace() for hit in hits]
     v.snapshot["policies"] = [
         dict(
             code=p.code,

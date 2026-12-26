@@ -10,13 +10,12 @@ class Bad:
 
 
 def test_fixed():
-    assert evaluate() == dict(
-        retrieval_or_abstention="4/4",
-        simulated_schema="4/5",
-        accepted_references="1/1",
-        precision="3/3",
-        recall="3/3",
-    )
+    result = evaluate()
+    assert result["cases"] == 36
+    assert result["grounding"]["supported"] == result["grounding"]["accepted"] == 1
+    assert result["grounding"]["schema_valid"] == 9
+    assert result["rankings"]["hybrid@0.49"]["correct_abstentions"] >= 11
+    assert result["policy"]["fn"] > 0
 
 
 def test_fallback():
@@ -36,3 +35,37 @@ def test_fallback():
             Bad(),
         )[0]
     )
+
+
+def test_source_binding():
+    import json
+    from uuid import uuid4
+
+    from app.retrieval import validate
+    from app.search import retrieve
+
+    x = Clause(
+        id=uuid4(),
+        version_id=uuid4(),
+        section="4",
+        page=1,
+        original="Termination without notice",
+    )
+    pairs = retrieve([x], [defaults()[0]])
+
+    def check(**overrides):
+        return validate(
+            json.dumps(
+                {
+                    "observations": [
+                        {**pairs[0].source(), "quote": x.original, **overrides}
+                    ]
+                }
+            ),
+            pairs,
+        )
+
+    assert check()
+    for key in ["version", "clause", "policy", "section", "quote"]:
+        assert not check(**{key: "unrelated source string"})
+    assert not check(page=2)
