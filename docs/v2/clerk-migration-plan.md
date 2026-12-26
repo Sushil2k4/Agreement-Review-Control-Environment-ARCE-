@@ -19,3 +19,11 @@ Keep UUID, contact, role, active flag and every foreign key. Add nullable unique
 Take a private dump before upgrading. Rehearse against existing data and compare counts, roles, UUIDs and event digests. Retire local endpoints in the new binary. Keep legacy credential data inaccessible and defer destructive cleanup until a successful live Clerk sign-in, admin verification and rollback backup. Roll back by stopping the new API and restoring the previous deployment with its original private configuration and pre-cutover backup in an isolated database. Do not discard subsequent writes or synthesize hashes for new users. Reconcile any post-cutover changes explicitly before switching. No reset, dual authentication or automatic demotion.
 
 Key risks include identity collisions, issuer confusion, stale permission caches, provider outages, secrets in Vite builds, and signing-key rotation. Test with isolated keys and simulated provider state, then run a separate real-development browser check before declaring cutover complete.
+
+## Implemented migration and rollback
+
+Stop web and API writes. Take a [private backup](test-strategy.md#postgresql-rehearsal) and preserve the original deployment settings. Restore to a separate database. To pause before retirement, point an isolated API service at that restore and override its startup command with `alembic upgrade v21_clerk`. This revision copies hashes to a restricted schema, moves login_sessions there and drops the original hash column. Its downgrade checks for converted or new memberships and invalidates sessions.
+
+The standard startup runs through **v21_retire** automatically. This removes only the two archived credential tables and their empty schema. Rehearse the full upgrade, compare UUIDs, roles and domain records, run alembic check, verify the chain and perform a live sign-in on the copy before upgrading the original. Never admit test subjects into an operational database.
+
+After retirement there is no in-place credential downgrade. Stop writes, preserve the current database and restore the private pre-upgrade backup separately with the matching 2.0 code and configuration. Invalidate restored sessions. Reconcile later writes and verify chain integrity before switching traffic. Restrict and expire old backups under the operator's retention policy.

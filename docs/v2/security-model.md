@@ -1,13 +1,17 @@
 # Security model
 
-One shared workspace. All active accounts may read all agreements, versions, findings, controls and related history. Use separate deployments for separate trust domains. ADMIN creates users, changes role and active status, revokes sessions, edits controls and verifies the chain. ADMIN and REVIEWER may upload, analyze and review. READ_ONLY has no mutation rights beyond session management.
+Clerk handles credentials, email verification, login, logout and session lifecycle. The [permission matrix](identity-and-role-mapping.md) describes the single shared workspace. Internal role and status are queried on every call. API inputs cannot set an actor or grant the caller a role. Previously authorized work can finish during revocation.
 
-Argon2id password hashes use argon2-cffi defaults. Login issues a fresh 32-byte random secret in an HttpOnly SameSite=Strict cookie. Only a keyed HMAC-SHA256 fingerprint is persisted. SESSION_KEY must be at least 32 bytes. Sessions expire after 30 minutes. Logout deletes the row. Access changes delete all affected sessions. Every protected request checks activity, expiration and current role. A request already authorized can finish during revocation. Rotate SESSION_KEY and restart to invalidate old cookies.
+## Request checks
 
-The same-origin UI supplies X-ARCE: 1 on writes including login. The header is public. A cross-origin script would need CORS permission for it. No CORS allowlist is enabled. Cross-site Fetch Metadata is rejected. The HTTP loopback demo explicitly sets COOKIE_SECURE=0. A TLS deployment needs COOKIE_SECURE=1, which also enables the __Host- cookie prefix. Avoid other untrusted applications on the same cookie host.
+1. Require a single bounded Authorization bearer header. Forward only that header to Clerk authenticate_request with a pinned public key, explicit authorized parties and session token type. Check the issuer, azp, session state, subject and session ID. The SDK allows five seconds for clock differences. ARCE independently requires an unexpired integer exp.
+2. Check active state, expiry and ownership of the live session and the external account's status and primary verification. This incurs two provider reads per protected request. Outages and limits can block legitimate access. No stale authorization fallback is permitted.
+3. Resolve the subject to an active membership and enforce the route dependency. Only health and readiness probes are public API operations. OpenAPI requires Admin. Sign-out removes the protected view and the session's query cache.
 
-Development users share a locally generated demo password for convenience. They cannot establish real individual attribution. Never reuse demo accounts for sensitive data. User creation accepts passwords of 14–256 characters. No password reset, MFA or account recovery is supplied.
+## Browser and server trust
+
+The client omits cookies on API requests and rejects redirects. Nginx strips Cookie before forwarding API calls. No cross-origin API access is granted. When present, Origin must match the verified authorized party. The old custom CSRF header is unnecessary because the API requires an explicit bearer and ignores ambient credentials. Keep that boundary if adding routes. Same-origin script compromise can still act as the user.
+
+Only the publishable key is compiled into the UI. Keep backend secrets, local claim files, private backups and test settings outside version control. Never log bearer headers or full URLs. Check the [threat model](threat-model.md) for rate limits and remaining risks.
 
 Runtime access uses arce_runtime, with no audit update or delete privileges. The compose owner runs migrations. Review records and extracted documents have update/delete rejection triggers. The runtime role can still insert events and update the head. Owner access and a compromised application remain sensitive. Operator access to one-time configuration or backups can expose data. No encryption-at-rest claim is made.
-
-Design references include the OWASP [CSRF guidance](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html) and [password storage guidance](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html).

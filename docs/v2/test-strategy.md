@@ -1,8 +1,14 @@
 # Verification guide
 
-Run the host checks in README. TestClient uses a separate SQLite database with foreign keys, synthetic Argon2 users and no live provider. Test cases cover auth, CSRF, roles, replay conflicts, version provenance, malformed inputs, policy impact, exact source validation, session expiry, readiness failure, audit rollback and corruption. SQLite permits controlled corruption that PostgreSQL history triggers would reject.
+Run the host checks in README. TestClient uses isolated SQLite with foreign keys. Workflow tests inject synthetic identities. Verification tests sign ephemeral fixtures and invoke Clerk's actual SDK with mocked remote services. Coverage includes invalid signatures and claims, revocation, verified email, inactive membership, escalation, bootstrap, role enforcement, agreement access, actor attribution, audit corruption, migrations through PostgreSQL rehearsal, document handling and version comparison. Vitest mocks Clerk UI state and exercises routing, bearer transport, authorization errors and role controls.
 
-The browser smoke test uses local Chrome, one generated demo password and default policy thresholds. From frontend run `node tests/browser.mjs`. The script creates one uniquely named fictional contract, records a decision and uploads a revision. It logs out and checks both read-only and administrator sessions. The records persist and screenshots stay in .local. Set BROWSER_CHANNEL=msedge to use Edge.
+## Live Clerk check
+
+Use **only an isolated Compose deployment with disposable data**. The browser test admits members, promotes a reviewer and writes persistent contracts and decisions. Use the default sample policies and localhost:8131. Install Chrome or set BROWSER_CHANNEL=msedge.
+
+1. Configure a development instance and three distinct verified test identities. Use the [operator CLI](clerk-authentication.md) to link the test administrator in that database. Leave the other two unlinked for the first run.
+2. In the private root .env set CLERK_TEST_ADMIN_EMAIL, CLERK_TEST_REVIEWER_EMAIL, CLERK_TEST_READER_EMAIL, CLERK_TEST_REVIEWER_ID and CLERK_TEST_READER_ID. Match the subjects exactly. Only the Node test harness needs these and the development secret.
+3. From frontend run `node tests/browser.mjs`. The [Clerk Playwright helpers](https://clerk.com/docs/guides/development/testing/playwright/overview) use real sessions through test sign-in tickets. They do not exercise password entry, social login or email delivery. The test checks admission, role changes, upload, analysis, evidence, override persistence, replacement comparison, historical outcomes, narrow screens, read-only navigation and audit verification. Each logout replays the prior bearer in memory and expects 401. Screenshots remain private under .local.
 
 ## PostgreSQL rehearsal
 
