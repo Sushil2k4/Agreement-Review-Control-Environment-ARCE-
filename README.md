@@ -1,4 +1,10 @@
-# ARCE 3.0 · Agreement Review & Control Environment
+# ARCE 3.1 · Agreement Review & Control Environment
+
+**[Explore Interactive Demo](https://arce-review-demo.vercel.app/demo/)** · [Portfolio entry](https://arce-review-demo.vercel.app/) · No login required
+
+Open **Agreements → Cedar → Version history → Compare with v1** to see the changed notice period. Select a finding, inspect its source clause and try a decision. Check the audit timeline, then choose **Reset Demo** to start over.
+
+The public build uses fictional snapshots generated with ARCE’s rules and comparison engine. Review actions stay in the current tab’s session storage, with an in-memory fallback. Use fictional notes only. The public site has no API, Clerk session, database, uploads or administrator access. Members sign in separately on their private installation.
 
 An independent portfolio project for structured contract analysis, version comparison and attributed human review. All bundled agreements and controls are fictional. There is no institutional affiliation or endorsement. Use synthetic data only.
 
@@ -14,7 +20,11 @@ Open the [interface guide](docs/v3/interface.md) for keyboard commands, document
 
 Use **Ctrl+K** or **Command+K** to navigate and search. The overview connects live severity counts to both the 3D seal and an accessible legend. Choose **Reading mode** for uninterrupted document text. Switch between graphite and porcelain using the toolbar.
 
-## Start or upgrade locally
+## Public demo build
+
+From `frontend`, run `npm ci`, `npm run build:demo` and `node tests/demo.mjs` (Edge, or set `BROWSER_CHANNEL` to an installed Chrome channel). Portfolio mode excludes the workspace environment. For static hosting, copy `vercel.demo.json` into `dist/public-demo` as `vercel.json` and deploy only that output directory. Rerun the browser check with the deployed HTTPS URL as its argument.
+
+## Start or upgrade the private workspace locally
 
 Read the [3.1 acceptance and release decision](docs/v3.1/production-readiness.md). This branch adds scoped membership history and requires an API migration. Back up your existing 2.1 or 3.0 deployment first. Keep the same project, volume and environment, then run `docker compose up -d --build --wait` and `docker compose exec api alembic check`. Existing linked administrators should sign in normally. Use **Access** for [new members](docs/v3.1/membership-lifecycle.md).
 
@@ -68,7 +78,7 @@ flowchart TD
 | frontend/src | Vite, React Router, TanStack Query, React Hook Form, Zod, Obsidian CSS, Lucide and Three.js |
 | backend/app | FastAPI, Pydantic, SQLAlchemy, authentication, versions, comparison, rules, retrieval and logging |
 | backend/app/services | Audit append and independent traversal |
-| backend/migrations | Original baseline through v21_retire |
+| backend/migrations | Original baseline through v31_members |
 | backend/tests and frontend/tests | pytest, HTTPX, PostgreSQL rehearsal, Testing Library, Vitest and Playwright |
 | sample_data and docs/v2 | Synthetic samples, specifications, measured results and limitations |
 
