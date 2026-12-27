@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { ShieldCheck } from "lucide-react";
 import { Seal } from "./Seal";
-import { Brand } from "./ui";
+import { Brand, Mark } from "./ui";
 import { ThemeButton } from "./theme";
 import "./gate.css";
 export function Boot({ children }: { children: ReactNode }) {
@@ -20,7 +20,15 @@ export function Boot({ children }: { children: ReactNode }) {
   return (
     <main className={"boot" + (simple ? " simple" : "")}>
       <div>
-        {!simple && <Seal />}
+        {!simple && (
+          <div className="replica">
+            <i />
+            <i />
+            <i>
+              <Mark />
+            </i>
+          </div>
+        )}
         <Brand />
         <div className="track" />
         <div role="status">{children}</div>
@@ -48,7 +56,7 @@ export function Gate({ children }: { children: ReactNode }) {
         <Brand />
         <Seal />
         <div className="caption">
-          <div className="eyebrow">ARCE &nbsp; / &nbsp; 03.2</div>
+          <div className="eyebrow">ARCE &nbsp; / &nbsp; 03</div>
           <h1>
             Agreement Review
             <br />

@@ -1,7 +1,3 @@
-import { orbits } from "./orbits";
-import { sequence, travel } from "./choreography";
-import { installLighting } from "./lighting";
-import { portal } from "./portal";
 import * as T from "three";
 
 // A studio panorama with large softboxes and narrow amber strip lights.
@@ -84,11 +80,11 @@ export function mount(
   scene.add(root);
   camera.position.set(4.5, 5.2, 7);
   camera.lookAt(0, 0.14, 0);
-  const opening = !!canvas.closest(".boot");
-  const trails = orbits(scene, camera);
-  const housing = canvas.closest(".stage,.boot") ? portal(scene, camera) : null;
-  if (housing) root.scale.setScalar(0.8);
-  const illuminate = installLighting(scene);
+  const key = new T.DirectionalLight(0xfff1d9, 2.2),
+    rim = new T.DirectionalLight(0xffb679, 3);
+  key.position.set(-3, 6, 2);
+  rim.position.set(1, 2, -4);
+  scene.add(key, rim, new T.HemisphereLight(0xffedd9, 0x433445, 1.2));
   const metal = (color: number, roughness = 0.28, metalness = 0.86) =>
     new T.MeshStandardMaterial({ color, roughness, metalness });
   const gold = metal(0xf5b36b, 0.21),
@@ -110,9 +106,7 @@ export function mount(
   brush.fillRect(0, 0, 512, 512);
   for (let j = 0; j < 512; j++) {
     brush.fillStyle =
-      "rgba(255,249,239," +
-      0.017 * (1 + Math.sin(j * 427.312 + Math.cos(j * 11.2) * 4)) +
-      ")";
+      "rgba(255,249,239," + 0.017 * (1 + Math.sin(j * 427)) + ")";
     brush.fillRect(0, j, 512, 1);
   }
   const finish = new T.CanvasTexture(grain);
@@ -123,8 +117,6 @@ export function mount(
   face.color.set(0xffffff);
   face.metalness = 0.43;
   const seam = new T.MeshBasicMaterial({ color: 0xffc080 });
-  const model = canvas.closest<HTMLElement>(".model");
-  const surfaces = [face, face.clone(), face.clone()];
   const layers = [0, 1, 2].map((i) => {
     const part = new T.Group();
     part.userData.level = i;
@@ -138,7 +130,7 @@ export function mount(
     }
     add(slab(3.6, 3.08, 0.19, 0.22, 0.055), i === 1 ? gold : steel, -0.13);
     add(slab(3.65, 3.13, 0.19, 0.012, 0.018), i === 1 ? seam : edge, 0.112);
-    add(slab(3.59, 3.07, 0.19, 0.038, 0.021), surfaces[i], 0.14);
+    add(slab(3.59, 3.07, 0.19, 0.038, 0.021), face, 0.14);
     add(slab(3.5, 3, 0.16, 0.014, 0.018), gold, -0.22);
     if (i === 0) {
       for (const coords of [
@@ -197,77 +189,31 @@ export function mount(
     visible = false,
     active = -1,
     start = 0,
-    last = 0,
-    progress = 0,
-    mouseDirty = false;
-  function syncScroll() {
-    if (!model) return;
-    progress = travel(
-      window.scrollY,
-      canvas.clientHeight,
-      document.documentElement.scrollHeight - innerHeight,
-    );
-    draw();
-  }
-  function pick() {
-    ray.setFromCamera(pointer, camera);
-    const hit =
-      ray.intersectObjects(layers, true)[0]?.object.parent?.userData.level ??
-      -1;
-    if (active !== hit) {
-      active = hit;
-      hover(active);
-    }
-    mouseDirty = false;
-  }
+    last = 0;
   function animate(t: number) {
     frame = 0;
     if (!visible || document.hidden) return;
     if (!start) start = t;
-    const u = Math.min(1, (t - start) / (opening ? 1600 : 900)),
+    const u = Math.min(1, (t - start) / 760),
       ease = 1 - Math.pow(1 - u, 4);
     const damping = 1 - Math.exp(-Math.min(64, t - last) / 112);
     last = t;
-    if (mouseDirty) pick();
-    const index = model ? Number(model.dataset.level ?? -1) : active;
-    const { reveal, settle, gap, yaw, zoom } = sequence(progress);
-    const target = pointer.x * 0.25 - 0.07 + yaw;
-    camera.position.set(
-      4.5 + root.rotation.y * 0.56 - reveal * 0.8,
-      5.2 + -root.rotation.x * 1.25 - reveal * 1.25,
-      7 + settle * 0.45,
-    );
-    camera.lookAt(0, 0.14 - 0.16 * settle, 0);
-    if (camera.zoom !== zoom) {
-      camera.zoom = zoom;
-      camera.updateProjectionMatrix();
-    }
-    if (model) model.style.setProperty("--depth", String(reveal));
+    const target = pointer.x * 0.25 - 0.07;
     root.rotation.y += (target - root.rotation.y) * damping;
     root.rotation.x += (pointer.y * -0.12 - root.rotation.x) * damping;
-    const lighting = illuminate(pointer, damping, index, reveal, 1 - ease);
+    key.position.x = -3 + pointer.x * 6;
     let dirty =
-      lighting ||
       u < 1 ||
       Math.abs(target - root.rotation.y) > 0.001 ||
       Math.abs(root.rotation.x + pointer.y * 0.12) > 0.001;
     layers.forEach((p, i) => {
-      const offset = index === i ? 0.24 : 0;
-      p.position.x += (offset - p.position.x) * damping;
-      p.position.y =
-        (1 - i) * ((model ? gap : 0.72) + (1 - ease) * 0.9) +
-        p.position.x * 0.58;
-      surfaces[i].emissive.setRGB(0.5, 0.24, 0.07).multiplyScalar(p.position.x);
-      surfaces[i].envMapIntensity = index < 0 || index === i ? 1 : 0.62;
+      const lift = active === i ? 0.13 : 0;
+      p.position.x += ((active === i ? 0.19 : 0) - p.position.x) * damping;
+      p.position.y = (1 - i) * (0.72 + (1 - ease) * 0.9) + lift;
       p.rotation.y = (i - 1) * (0.065 + (1 - ease) * 0.35);
-      if (Math.abs(offset - p.position.x) > 0.001) dirty = true;
+      if (Math.abs((active === i ? 0.19 : 0) - p.position.x) > 0.001)
+        dirty = true;
     });
-    if (opening) {
-      root.scale.setScalar(0.79 * T.MathUtils.smoothstep(u, 0.08, 0.64));
-      root.rotation.z = (1 - ease) * 0.52;
-    }
-    trails.update(u, index, reveal);
-    housing?.update(root.rotation.y, root.rotation.x, 1 - ease);
     renderer.render(scene, camera);
     if (dirty) draw();
   }
@@ -287,7 +233,6 @@ export function mount(
     camera.top = half;
     camera.bottom = -half;
     camera.updateProjectionMatrix();
-    syncScroll();
     draw();
   }
   function move(e: PointerEvent | MouseEvent) {
@@ -296,11 +241,14 @@ export function mount(
       (2 * (e.clientX - r.left)) / r.width - 1,
       1 - (2 * (e.clientY - r.top)) / r.height,
     );
-    mouseDirty = true;
+    ray.setFromCamera(pointer, camera);
+    active =
+      ray.intersectObjects(layers, true)[0]?.object.parent?.userData.level ??
+      -1;
+    hover(active);
     draw();
   }
   function leave() {
-    mouseDirty = false;
     pointer.set(0, 0);
     active = -1;
     hover(-1);
@@ -308,7 +256,6 @@ export function mount(
   }
   function click(e: MouseEvent) {
     move(e);
-    pick();
     if (active >= 0) select(active);
   }
   const io = new IntersectionObserver(([entry]) => {
@@ -316,15 +263,6 @@ export function mount(
     draw();
   });
   const ro = new ResizeObserver(size);
-  const theme = new MutationObserver(draw);
-  theme.observe(document.documentElement, {
-    attributes: true,
-    attributeFilter: ["data-theme"],
-  });
-  if (model) {
-    theme.observe(model, { attributes: true, attributeFilter: ["data-level"] });
-    window.addEventListener("scroll", syncScroll, { passive: true });
-  }
   io.observe(canvas);
   ro.observe(canvas);
   size();
@@ -335,11 +273,6 @@ export function mount(
   document.addEventListener("visibilitychange", draw);
   return () => {
     cancelAnimationFrame(frame);
-    trails.dispose();
-    housing?.dispose();
-    window.removeEventListener("scroll", syncScroll);
-    model?.style.removeProperty("--depth");
-    theme.disconnect();
     io.disconnect();
     ro.disconnect();
     document.removeEventListener("visibilitychange", draw);
@@ -350,7 +283,7 @@ export function mount(
     root.traverse((o) => {
       if (o instanceof T.Mesh) o.geometry.dispose();
     });
-    [gold, steel, edge, ...surfaces, seam, finish, env, renderer].forEach((o) =>
+    [gold, steel, edge, face, seam, finish, env, renderer].forEach((o) =>
       o.dispose(),
     );
   };
