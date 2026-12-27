@@ -16,7 +16,7 @@ Use **Ctrl+K** or **Command+K** to navigate and search. The overview connects li
 
 ## Start or upgrade locally
 
-Already running 2.1 with a linked account? From the repository root run `docker compose up -d --build --no-deps --wait web` and open [ARCE](http://localhost:8131). Your database, active identity mapping and backend remain in place. No repeat bootstrap is required.
+Read the [3.1 acceptance and release decision](docs/v3.1/production-readiness.md). This branch adds scoped membership history and requires an API migration. Back up your existing 2.1 or 3.0 deployment first. Keep the same project, volume and environment, then run `docker compose up -d --build --wait` and `docker compose exec api alembic check`. Existing linked administrators should sign in normally. Use **Access** for [new members](docs/v3.1/membership-lifecycle.md).
 
 ### First installation or older database
 
