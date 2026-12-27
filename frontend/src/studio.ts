@@ -83,6 +83,7 @@ export function mount(
   camera.position.set(4.5, 5.2, 7);
   camera.lookAt(0, 0.14, 0);
   const housing = canvas.closest(".stage") ? portal(scene, camera) : null;
+  if (housing) root.scale.setScalar(0.8);
   const illuminate = installLighting(scene);
   const metal = (color: number, roughness = 0.28, metalness = 0.86) =>
     new T.MeshStandardMaterial({ color, roughness, metalness });
@@ -105,7 +106,9 @@ export function mount(
   brush.fillRect(0, 0, 512, 512);
   for (let j = 0; j < 512; j++) {
     brush.fillStyle =
-      "rgba(255,249,239," + 0.017 * (1 + Math.sin(j * 427)) + ")";
+      "rgba(255,249,239," +
+      0.017 * (1 + Math.sin(j * 427.312 + Math.cos(j * 11.2) * 4)) +
+      ")";
     brush.fillRect(0, j, 512, 1);
   }
   const finish = new T.CanvasTexture(grain);

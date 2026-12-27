@@ -186,6 +186,11 @@
 }
 
 @media (min-width: 941px) {
+  .stage canvas {
+    mask-image:
+      linear-gradient(transparent, black 10% 90%, transparent),
+      radial-gradient(ellipse 34% 54%, black 88%, transparent);
+  }
   .stage:after {
     content: "";
     position: absolute;
