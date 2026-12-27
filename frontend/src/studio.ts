@@ -1,3 +1,5 @@
+import { installLighting } from "./lighting";
+import { portal } from "./portal";
 import * as T from "three";
 
 // A studio panorama with large softboxes and narrow amber strip lights.
@@ -80,11 +82,9 @@ export function mount(
   scene.add(root);
   camera.position.set(4.5, 5.2, 7);
   camera.lookAt(0, 0.14, 0);
-  const key = new T.DirectionalLight(0xfff1d9, 2.2),
-    rim = new T.DirectionalLight(0xffb679, 3);
-  key.position.set(-3, 6, 2);
-  rim.position.set(1, 2, -4);
-  scene.add(key, rim, new T.HemisphereLight(0xffedd9, 0x433445, 1.2));
+  const housing = canvas.closest(".stage") ? portal(scene, camera) : null;
+  if (housing) root.scale.setScalar(0.8);
+  const illuminate = installLighting(scene);
   const metal = (color: number, roughness = 0.28, metalness = 0.86) =>
     new T.MeshStandardMaterial({ color, roughness, metalness });
   const gold = metal(0xf5b36b, 0.21),
@@ -106,7 +106,9 @@ export function mount(
   brush.fillRect(0, 0, 512, 512);
   for (let j = 0; j < 512; j++) {
     brush.fillStyle =
-      "rgba(255,249,239," + 0.017 * (1 + Math.sin(j * 427)) + ")";
+      "rgba(255,249,239," +
+      0.017 * (1 + Math.sin(j * 427.312 + Math.cos(j * 11.2) * 4)) +
+      ")";
     brush.fillRect(0, j, 512, 1);
   }
   const finish = new T.CanvasTexture(grain);
@@ -201,8 +203,9 @@ export function mount(
     const target = pointer.x * 0.25 - 0.07;
     root.rotation.y += (target - root.rotation.y) * damping;
     root.rotation.x += (pointer.y * -0.12 - root.rotation.x) * damping;
-    key.position.x = -3 + pointer.x * 6;
+    const lighting = illuminate(pointer, damping, active, 0, 1 - ease);
     let dirty =
+      lighting ||
       u < 1 ||
       Math.abs(target - root.rotation.y) > 0.001 ||
       Math.abs(root.rotation.x + pointer.y * 0.12) > 0.001;
@@ -214,6 +217,7 @@ export function mount(
       if (Math.abs((active === i ? 0.19 : 0) - p.position.x) > 0.001)
         dirty = true;
     });
+    housing?.update(root.rotation.y, root.rotation.x, 1 - ease);
     renderer.render(scene, camera);
     if (dirty) draw();
   }
@@ -263,6 +267,11 @@ export function mount(
     draw();
   });
   const ro = new ResizeObserver(size);
+  const theme = new MutationObserver(draw);
+  theme.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["data-theme"],
+  });
   io.observe(canvas);
   ro.observe(canvas);
   size();
@@ -273,6 +282,8 @@ export function mount(
   document.addEventListener("visibilitychange", draw);
   return () => {
     cancelAnimationFrame(frame);
+    housing?.dispose();
+    theme.disconnect();
     io.disconnect();
     ro.disconnect();
     document.removeEventListener("visibilitychange", draw);

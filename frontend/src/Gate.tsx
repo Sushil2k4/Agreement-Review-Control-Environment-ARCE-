@@ -56,7 +56,7 @@ export function Gate({ children }: { children: ReactNode }) {
         <Brand />
         <Seal />
         <div className="caption">
-          <div className="eyebrow">ARCE &nbsp; / &nbsp; 03</div>
+          <div className="eyebrow">ARCE &nbsp; / &nbsp; 03.2</div>
           <h1>
             Agreement Review
             <br />
