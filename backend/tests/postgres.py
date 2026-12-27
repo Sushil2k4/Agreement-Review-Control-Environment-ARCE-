@@ -80,3 +80,38 @@ with TestClient(app) as client:
     after = client.get(base + "audit/verify").json()
     assert after["valid"] and after["checked"] == before["checked"] + 5
     print("Concurrent decisions", results, after)
+
+    import resource
+    import statistics
+    import time
+
+    paths = [
+        base + "contracts",
+        path,
+        base + "findings",
+        base + "contracts?q=Concurrent",
+        path + "/audit",
+    ]
+
+    def timed(i):
+        start = time.perf_counter()
+        result = client.get(paths[i % len(paths)])
+        assert result.status_code == 200
+        return (time.perf_counter() - start) * 1000
+
+    for workers in (1, 2, 4, 4):
+        start = time.perf_counter()
+        cpu = time.process_time()
+        with ThreadPoolExecutor(workers) as pool:
+            times = sorted(pool.map(timed, range(150)))
+        elapsed = time.perf_counter() - start
+        print(
+            workers,
+            round(150 / elapsed, 1),
+            round(statistics.median(times), 1),
+            round(times[142], 1),
+            round(100 * (time.process_time() - cpu) / elapsed),
+            resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
+            engine.pool.checkedout(),
+        )
+        assert engine.pool.checkedout() == 0
