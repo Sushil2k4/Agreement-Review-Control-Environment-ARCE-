@@ -114,7 +114,12 @@
   --accent: #f6bd80;
   --ink: #fff5e9;
 }
-.boot .replica {
+.boot .seal {
+  width: min(65vw, 50dvh, 440px);
+  height: min(57vw, 42dvh, 356px);
+  margin: 0 auto 24px;
+}
+.boot .seal .replica {
   margin: 0 auto 42px;
   width: 138px;
   animation: assemble 0.7s var(--ease);
@@ -133,6 +138,9 @@
   color: #d9cabe;
   background: none;
   font-size: 12px;
+}
+.boot .track {
+  margin-inline: auto;
 }
 .track,
 .pending::after {
