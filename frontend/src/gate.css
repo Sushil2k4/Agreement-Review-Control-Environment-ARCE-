@@ -10,9 +10,15 @@
   position: relative;
   overflow: hidden;
   background:
-    radial-gradient(ellipse at 100% 25%, #ffa04a60, transparent 40%),
-    radial-gradient(ellipse at 56% 42%, #91553188, transparent 62%),
-    linear-gradient(155deg, #131318 20%, #31201b 66%, #0e0e12);
+    radial-gradient(ellipse at 50% 42%, #73533570, transparent 52%),
+    linear-gradient(
+      90deg,
+      #06070a,
+      #191a1e 19%,
+      #0f1014 52%,
+      #18181b 81%,
+      #050609
+    );
   padding: clamp(30px, 4vw, 82px);
   isolation: isolate;
   color: #fff4e7;
@@ -177,4 +183,47 @@
   .auth .cl-card {
     padding: 20px;
   }
+}
+
+@media (min-width: 941px) {
+  .stage:after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      linear-gradient(112deg, transparent 28%, #ffe3b409 36%, transparent 56%),
+      linear-gradient(
+        90deg,
+        transparent 4%,
+        #dfbc802b 4.1%,
+        transparent 4.2% 95.8%,
+        #dfbc802b 95.9%,
+        transparent 96%
+      );
+  }
+  .stage .seal {
+    width: 114%;
+    margin-inline: -7%;
+  }
+  .stage .caption {
+    border-top: 1px solid #c6a47752;
+    padding-top: 18px;
+  }
+  .caption h1 {
+    letter-spacing: -0.046em;
+    font-size: clamp(30px, 3vw, 58px);
+  }
+  .auth {
+    border-left: 1px solid var(--line);
+    background: radial-gradient(ellipse at 0 48%, #c6a4770d, transparent 65%);
+  }
+}
+[data-theme="light"] .stage {
+  background: radial-gradient(ellipse at 50% 38%, #fffefa, #d9d4cc);
+  color: #222124;
+}
+[data-theme="light"] .stage :is(.word, .eyebrow, svg) {
+  color: #684529;
 }
