@@ -116,7 +116,8 @@ function Membership({ children }: { children: ReactNode }) {
           {me.error instanceof ApiError && me.error.status === 403 && (
             <article>
               Signed in to Clerk. Share this user ID with your workspace
-              administrator to request access.<small>{userId}</small>
+              administrator to request access. After admission, select Retry.
+              <small>{userId}</small>
             </article>
           )}
           <button onClick={() => me.refetch()}>Retry</button>

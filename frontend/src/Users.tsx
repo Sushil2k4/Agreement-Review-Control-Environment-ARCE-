@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { stamp } from "./shared";
 import { useState } from "react";
 import { profile, type Profile, useMember } from "./Session";
 import { request, useRead, useWrite } from "./api";
@@ -26,6 +28,22 @@ export default function Users() {
         .toLowerCase()
         .includes(query.toLowerCase());
   }
+  const history = useRead(
+    "users/history",
+    z.array(
+      z.object({
+        sequence: z.number(),
+        actor_id: z.string(),
+        member_id: z.string(),
+        action: z.string(),
+        previous: z.string().nullable(),
+        current: z.string(),
+        created_at: z.string(),
+      }),
+    ),
+  );
+  const name = (id: string) =>
+    users.data?.find((u) => u.id === id)?.full_name ?? id;
   const users = useRead("users", profile.array());
   const create = useWrite((data: unknown) => request("users", profile, data));
   const update = useWrite(({ id, role, is_active }: Profile) =>
@@ -169,6 +187,33 @@ export default function Users() {
                 </select>
               </div>
             )}
+          </article>
+        ))}
+      </section>
+      <section>
+        <h2>
+          Membership history <small>Latest 50 changes</small>
+        </h2>
+        {history.error && <p role="alert">{history.error.message}</p>}
+        {history.data?.length === 0 && (
+          <p>No membership changes recorded since the upgrade.</p>
+        )}
+        {history.data?.map((e) => (
+          <article key={e.sequence}>
+            <strong>
+              #{e.sequence} · {e.action} · {name(e.member_id)}
+            </strong>
+            <div>
+              {e.previous && e.previous + " → "}
+              {e.current}
+            </div>
+            <small>
+              {stamp(e.created_at)} · By {name(e.actor_id)}
+            </small>
+            <details>
+              <summary>Identity references</summary>Actor {e.actor_id} · Member{" "}
+              {e.member_id}
+            </details>
           </article>
         ))}
       </section>
