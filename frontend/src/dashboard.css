@@ -303,3 +303,24 @@
     gap: 5px;
   }
 }
+
+.model::before {
+  content: "";
+  position: absolute;
+  inset: 9% 2%;
+  pointer-events: none;
+  opacity: calc(0.2 + var(--depth, 0) * 0.55);
+  transform: translateY(calc(var(--depth, 0) * 8px));
+  background: repeating-linear-gradient(
+    0deg,
+    transparent 0 17px,
+    #e6c59942 17px 18px
+  );
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    #000 27%,
+    #000 75%,
+    transparent
+  );
+}
