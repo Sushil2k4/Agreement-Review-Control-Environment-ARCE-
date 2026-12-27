@@ -14,3 +14,7 @@ Keep the existing lazy renderer, on-demand frames, context fallback and reduced 
 ## Scroll checkpoint
 
 PR #6 merged at dc1f8c3 with GitGuardian success. feat/scroll-choreography adds b889e08, 6c878e1 and 502dde5. choreography.ts maps scroll travel to reveal, settle, angle and zoom. studio.ts drives depth and light. Dashboard.tsx links keyboard and chart inspection. Two motion tests and TypeScript passed, web built. Edge tests/scroll.mjs passed against isolated obsidian on 5173 with genuine test Clerk sign-in, open findings selection and back navigation. The test identity received 403 on primary 8131. Keep its admission unchanged. Run authenticated tests only against obsidian. No data writes required. Next implement first-entry geometry and transition motion without waiting on it for Clerk. Check GitHub branch status before starting.
+
+## Entry checkpoint
+
+PR #8 merged at 9619bee with GitGuardian success. Separate PRs #4, #5, #7 reached main outside this workflow. Fetch and compare before any release. feat/cinematic-opening includes c7483f0 (GLSL trails), ca1e919 (session assembly), bounded workspace and title motion. Docker web build and Edge intro.mjs passed. The opening screenshot uses delayed Clerk script delivery in the test only. On warm sessions loading can finish before assembly, by design. Next add optional version, clause and finding navigation beside the reader, then finish dashboard/chart and interaction polish, profile and run remaining regression checks.
