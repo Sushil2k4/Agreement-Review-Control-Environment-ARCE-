@@ -22,7 +22,7 @@ Use **Ctrl+K** or **Command+K** to navigate and search. The overview connects li
 
 ## Public demo build
 
-From `frontend`, run `npm ci`, `npm run build:demo` and `node tests/demo.mjs` (Edge, or set `BROWSER_CHANNEL` to an installed Chrome channel). Portfolio mode excludes the workspace environment. For static hosting, copy `vercel.demo.json` into `dist/public-demo` as `vercel.json` and deploy only that output directory. Rerun the browser check with the deployed HTTPS URL as its argument.
+From `frontend`, run `npm ci`, `npm run build:demo` and `node tests/demo.mjs` (Edge, or set `BROWSER_CHANNEL` to an installed Chrome channel). Portfolio mode excludes the workspace environment. Vercel builds from the repository root using `vercel.json`. Publish only `frontend/dist/public-demo`. The homepage and `/demo` routes serve the public app. Private workspace routes have no public backend. Rerun the browser check with the deployed HTTPS URL as its argument.
 
 ## Start or upgrade the private workspace locally
 
