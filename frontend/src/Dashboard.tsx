@@ -188,14 +188,14 @@ export default function Home() {
                   </Link>
                 </div>
               </div>
-              <div className="model">
+              <div className="model" data-level={layer}>
                 <Seal inspect={set} pick={(i) => risk(levels[i])} />
                 {layer >= 0 && (
                   <span>{levels[layer]} severity · Open findings</span>
                 )}
               </div>
             </section>
-            <Risk status="OPEN" inspect={layer} onSelect={risk} />
+            <Risk status="OPEN" onHover={set} inspect={layer} onSelect={risk} />
             <div>
               <section>
                 <h2>
