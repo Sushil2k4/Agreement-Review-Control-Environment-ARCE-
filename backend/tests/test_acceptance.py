@@ -186,3 +186,56 @@ def test_permission_boundaries(client, subject, role, denial):
                 ).status_code
                 == blocked
             )
+
+
+def test_file_boundaries(client, path):
+    def send(name, data):
+        return client.post(
+            path + "/documents", files={"file": (name, data, "text/plain")}
+        ).status_code
+
+    assert send("x" * 252 + ".txt", b"Draft") == 422
+    assert send("limit.txt", b"x" * (5 * 1024 * 1024 - 1)) == 422
+    assert send("Accord café 01.txt", b"Notice") == 201
+    assert send("Accord café 01.txt", b"Revised notice") == 201
+    assert send("other.txt", b"Notice") == 409
+    assert len(client.get(path).json()["documents"]) == 2
+
+
+def test_revision_recovery(client, path):
+    from app.rules import defaults
+
+    for db in app.dependency_overrides[session]():
+        db.add_all(defaults())
+        db.commit()
+    a = "1. Confidentiality\nConfidential information stays private."
+    b = "2. Termination\nEither party may terminate on 15 calendar days' written notice."
+    c = "3. Payment Terms\nInvoices fall due within twenty days."
+    d = "4. Audit Rights\nInspect supplier records annually."
+    original = "\n\n".join([a, b, c]).encode()
+    assert (
+        client.post(
+            path + "/documents", files={"file": ("first.txt", original, "text/plain")}
+        ).status_code
+        == 201
+    )
+    assert client.post(path + "/analyze").status_code == 200
+
+    def replace(data):
+        return client.post(
+            path + "/versions?base=1",
+            files={"file": ("update.txt", data, "text/plain")},
+        )
+
+    assert replace(original).status_code == 409
+    assert replace(b"").status_code == 422
+    assert client.get(path + "/versions").json()["total"] == 1
+    revised = "\n\n".join([b.replace("15", "45"), a, d]).encode()
+    assert replace(revised).status_code == 201
+    assert replace(revised + b" revised").status_code == 409
+    outcomes = {
+        item["outcome"]
+        for item in client.get(path + "/versions/2/compare").json()["changes"]
+    }
+    assert outcomes == {"UNCHANGED", "MODIFIED", "ADDED", "REMOVED"}
+    assert client.get(path + "/versions").json()["total"] == 2
