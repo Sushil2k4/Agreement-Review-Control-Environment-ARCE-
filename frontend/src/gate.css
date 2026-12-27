@@ -240,3 +240,16 @@
 [data-theme="light"] .stage :is(.word, .eyebrow, svg) {
   color: #684529;
 }
+
+.stage .caption {
+  animation: threshold 760ms var(--ease);
+}
+@keyframes threshold {
+  from {
+    clip-path: inset(0 0 95%);
+    transform: translateY(8px);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
