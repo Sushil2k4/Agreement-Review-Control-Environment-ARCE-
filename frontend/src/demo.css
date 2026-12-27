@@ -1,0 +1,78 @@
+.demoBar {
+  margin-bottom: 22px;
+  background: var(--wash);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  padding: 12px 16px;
+  font-size: 13px;
+}
+.demoTools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+}
+.demoTools + .demoTools {
+  margin-top: 12px;
+}
+.demoTools strong {
+  color: var(--accent);
+  margin-right: auto;
+}
+.demoTools button {
+  font-size: 13px;
+  min-height: 36px;
+}
+.demoBar a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.demoBar p {
+  margin: 10px 0 2px;
+  line-height: 1.65;
+}
+.auth .entryChoice {
+  width: 100%;
+  padding: clamp(18px, 3vw, 32px);
+}
+.entryChoice h2 {
+  font-size: clamp(24px, 2.4vw, 32px);
+  margin: 16px 0 8px;
+}
+.entryChoice p {
+  line-height: 1.65;
+}
+.entryChoice .primary,
+.auth .explore {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 14px;
+  margin: 22px 0 14px;
+}
+.entryChoice summary {
+  text-align: center;
+  cursor: pointer;
+  padding: 14px;
+  border-radius: var(--control);
+  border: 1px solid var(--edge);
+}
+.entryChoice details {
+  padding: 0;
+  border: 0;
+}
+@media (max-width: 580px) {
+  .demoTools strong {
+    width: 100%;
+  }
+  .demoBar {
+    padding: 12px;
+  }
+  .demoTools {
+    gap: 6px;
+  }
+  .demoTools button {
+    padding: 6px;
+  }
+}

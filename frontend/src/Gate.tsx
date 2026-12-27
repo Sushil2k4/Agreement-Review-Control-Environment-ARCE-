@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { ShieldCheck } from "lucide-react";
 import { Seal } from "./Seal";
+import { useAppearance } from "./theme";
 import { Brand, Mark } from "./ui";
 import { ThemeButton } from "./theme";
 import "./gate.css";
@@ -47,6 +48,32 @@ export function Boot({ children }: { children: ReactNode }) {
         )}
       </div>
     </main>
+  );
+}
+export function Entry() {
+  useAppearance();
+  return (
+    <Gate>
+      <section className="entryChoice">
+        <div className="eyebrow">ARCE / Portfolio</div>
+        <h2>Review an agreement</h2>
+        <p>
+          Inspect a clause, compare revisions and try a review decision using
+          fictional agreements. No account required.
+        </p>
+        <a className="primary" href="/demo/">
+          Explore Interactive Demo
+        </a>
+        <details>
+          <summary>Sign In to Workspace</summary>
+          <p>
+            Member sign-in is on your organization’s private ARCE installation.
+            Open its workspace address and sign in with Clerk. Ask your
+            administrator for the address or access approval.
+          </p>
+        </details>
+      </section>
+    </Gate>
   );
 }
 export function Gate({ children }: { children: ReactNode }) {

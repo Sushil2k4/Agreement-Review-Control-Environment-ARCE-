@@ -1,3 +1,5 @@
+import { DemoBar } from "./DemoBar";
+import { demoMode } from "./api";
 import { useState, useEffect, type ReactNode } from "react";
 import { NavLink, Link, useLocation, useNavigate } from "react-router-dom";
 import {
@@ -83,7 +85,7 @@ function Palette({ close }: { close: () => void }) {
       Icon,
       run: () => navigate(path),
     })),
-    ...(member?.role === "READ_ONLY"
+    ...(demoMode || member?.role === "READ_ONLY"
       ? []
       : [{ name: "New agreement", Icon: Plus, run: () => navigate("/new") }]),
     {
@@ -247,7 +249,8 @@ export function Shell({ children }: { children: ReactNode }) {
           <Account />
         </header>
         <main id="content" tabIndex={-1} key={pathname}>
-          {member?.role !== "READ_ONLY" && pathname !== "/new" && (
+          {demoMode && <DemoBar />}
+          {!demoMode && member?.role !== "READ_ONLY" && pathname !== "/new" && (
             <Link className="primary create" to="/new">
               <Plus size={16} />
               New agreement

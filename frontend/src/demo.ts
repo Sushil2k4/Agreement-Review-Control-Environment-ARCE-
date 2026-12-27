@@ -198,7 +198,11 @@ export function sandbox(storage?: Storage) {
   return {
     read,
     reset() {
-      storage?.removeItem(key);
+      try {
+        storage?.removeItem(key);
+      } catch {
+        /* Session storage disabled. */
+      }
     },
   };
 }

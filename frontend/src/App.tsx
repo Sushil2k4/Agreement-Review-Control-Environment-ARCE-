@@ -10,6 +10,7 @@ import {
 import { NotebookPen, ShieldCheck } from "lucide-react";
 import "./register.css";
 import {
+  demoMode,
   agreement,
   issue,
   policy,
@@ -406,7 +407,7 @@ export default function App() {
     </Session>
   );
 }
-function RoutesView() {
+export function RoutesView() {
   const member = useMember();
   return (
     <Shell>
@@ -416,7 +417,7 @@ function RoutesView() {
           {member?.role === "ADMIN" && (
             <Route path="/users" element={<Users />} />
           )}
-          {member?.role !== "READ_ONLY" && (
+          {!demoMode && member?.role !== "READ_ONLY" && (
             <Route path="/new" element={<New />} />
           )}
           <Route path="/agreements" element={<Agreements />} />

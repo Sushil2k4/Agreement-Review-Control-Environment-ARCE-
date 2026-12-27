@@ -5,6 +5,7 @@ import { z } from "zod";
 import { useMember } from "./Session";
 import { State, Pager, stamp, Badge } from "./shared";
 import {
+  demoMode,
   issue,
   agreement,
   clause,
@@ -229,7 +230,7 @@ export function Versions({ data }: { data: Agreement }) {
             )}
           </State>
         </details>
-        {member?.role !== "READ_ONLY" && (
+        {!demoMode && member?.role !== "READ_ONLY" && (
           <details>
             <summary>Upload new version</summary>
             <form

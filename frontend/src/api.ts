@@ -1,5 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
+// Select the transport once per page load. A demo never falls through to fetch.
+export const demoMode = /^\/demo(?:\/|$)/.test(window.location.pathname);
 export const agreement = z.object({
   revision: z.number(),
   id: z.string(),
@@ -108,6 +110,12 @@ export async function request<T>(
   body?: unknown,
   method = "POST",
 ): Promise<T> {
+  if (demoMode) {
+    const { demo } = await import("./demo");
+    return schema.parse(demo().read(path, body, method));
+  }
+  if (import.meta.env.MODE === "portfolio")
+    throw new ApiError(403, "Private workspace unavailable.");
   const current = source;
   const token = await current?.getToken().catch(() => {
     throw new ApiError(503, "Session service unavailable. Try again.");

@@ -127,7 +127,11 @@ export function Timeline({
                     ? "Authenticated · " + e.actor_id
                     : "System or legacy"}
                 </small>
-                <small>SHA-256 · {e.event_hash}</small>
+                <small>
+                  {e.event_hash
+                    ? "SHA-256 · " + e.event_hash
+                    : "Simulated event · this tab only"}
+                </small>
               </details>
             </>
           )}

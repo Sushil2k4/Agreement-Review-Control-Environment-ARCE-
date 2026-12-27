@@ -1,3 +1,4 @@
+import { demoMode } from "./api";
 import { Modal } from "./ui";
 import { useState } from "react";
 import { issue, request, useWrite, type Issue, useList, event } from "./api";
@@ -76,8 +77,10 @@ export function Decision({ f }: { f: Issue }) {
         <textarea name="reason" required={reason} maxLength={2000} />
       </label>
       <small>
-        Final decisions cannot be changed. Accepting a finding does not approve
-        the agreement.
+        {demoMode
+          ? "Simulated in this tab. Reset Demo clears decisions."
+          : "Final decisions cannot be changed."}{" "}
+        Accepting a finding does not approve the agreement.
       </small>
       <button disabled={review.isPending} className="primary">
         Record decision
@@ -90,7 +93,9 @@ export function Decision({ f }: { f: Issue }) {
               {status.replaceAll("_", " ")} ·{" "}
               {status === "IN_REVIEW"
                 ? "This starts the review."
-                : "This is a permanent decision."}
+                : demoMode
+                  ? "This decision is simulated."
+                  : "This is a permanent decision."}
             </p>
             {confirm && <blockquote>{confirm}</blockquote>}
             <div className="tools">

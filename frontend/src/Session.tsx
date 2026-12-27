@@ -9,7 +9,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { SignIn, SignUp, UserButton, useAuth } from "@clerk/react";
 import { Navigate, useLocation } from "react-router-dom";
 import { z } from "zod";
-import { ApiError, connectSession, useRead } from "./api";
+import { useAppearance } from "./theme";
+import { demoMode, ApiError, connectSession, useRead } from "./api";
 import { Gate, Boot } from "./Gate";
 
 export const profile = z.object({
@@ -51,6 +52,9 @@ export function Session({ children }: { children: ReactNode }) {
       );
     return (
       <Gate>
+        <a className="primary explore" href="/demo/">
+          Explore Interactive Demo
+        </a>
         {signUp ? (
           <SignUp
             routing="path"
@@ -126,8 +130,29 @@ function Membership({ children }: { children: ReactNode }) {
     );
   return <Context.Provider value={me.data}>{children}</Context.Provider>;
 }
+export function DemoSession({ children }: { children: ReactNode }) {
+  useAppearance();
+  const [cache] = useState(() => new QueryClient());
+  return (
+    <QueryClientProvider client={cache}>
+      <Context.Provider
+        value={{
+          id: "demo",
+          full_name: "Demo reviewer",
+          email: "visitor@arce.test",
+          clerk_user_id: null,
+          role: "REVIEWER",
+          is_active: true,
+        }}
+      >
+        {children}
+      </Context.Provider>
+    </QueryClientProvider>
+  );
+}
 export function Account() {
   const user = useMember();
+  if (demoMode) return null;
   return (
     <div className="account">
       <UserButton />

@@ -1,7 +1,10 @@
 import { createRoot } from "react-dom/client";
 import { ClerkProvider } from "@clerk/react";
 import { BrowserRouter } from "react-router-dom";
-import App from "./App";
+import App, { RoutesView } from "./App";
+import { demoMode } from "./api";
+import { DemoSession } from "./Session";
+import { Entry } from "./Gate";
 import "./style.css";
 import { applyTheme, useTheme, type Theme } from "./theme";
 try {
@@ -9,7 +12,15 @@ try {
 } catch {}
 const publishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 createRoot(document.getElementById("root")!).render(
-  publishableKey?.startsWith("pk_") ? (
+  demoMode ? (
+    <BrowserRouter basename="/demo">
+      <DemoSession>
+        <RoutesView />
+      </DemoSession>
+    </BrowserRouter>
+  ) : import.meta.env.MODE === "portfolio" ? (
+    <Entry />
+  ) : publishableKey?.startsWith("pk_") ? (
     <BrowserRouter>
       <IdentityProvider />
     </BrowserRouter>
@@ -28,7 +39,10 @@ function IdentityProvider() {
       telemetry={{ disabled: true }}
       localization={{
         signIn: {
-          start: { title: "Sign in to ARCE", titleCombined: "Sign in to ARCE" },
+          start: {
+            title: "Sign In to Workspace",
+            titleCombined: "Sign In to Workspace",
+          },
         },
         signUp: {
           start: {
