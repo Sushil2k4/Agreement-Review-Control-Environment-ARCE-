@@ -1,4 +1,5 @@
 import { installLighting } from "./lighting";
+import { portal } from "./portal";
 import * as T from "three";
 
 // A studio panorama with large softboxes and narrow amber strip lights.
@@ -81,6 +82,7 @@ export function mount(
   scene.add(root);
   camera.position.set(4.5, 5.2, 7);
   camera.lookAt(0, 0.14, 0);
+  const housing = canvas.closest(".stage") ? portal(scene, camera) : null;
   const illuminate = installLighting(scene);
   const metal = (color: number, roughness = 0.28, metalness = 0.86) =>
     new T.MeshStandardMaterial({ color, roughness, metalness });
@@ -212,6 +214,7 @@ export function mount(
       if (Math.abs((active === i ? 0.19 : 0) - p.position.x) > 0.001)
         dirty = true;
     });
+    housing?.update(root.rotation.y, root.rotation.x, 1 - ease);
     renderer.render(scene, camera);
     if (dirty) draw();
   }
@@ -276,6 +279,7 @@ export function mount(
   document.addEventListener("visibilitychange", draw);
   return () => {
     cancelAnimationFrame(frame);
+    housing?.dispose();
     theme.disconnect();
     io.disconnect();
     ro.disconnect();
