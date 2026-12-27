@@ -1,54 +1,43 @@
+import Home, { Risk } from "./Dashboard";
 import { useState } from "react";
-import { Routes, Route, NavLink, Link, useNavigate } from "react-router-dom";
 import {
-  LayoutDashboard,
-  Files,
-  BookOpen,
-  TriangleAlert,
-  Layers,
-  Plus,
-  ArrowUpRight,
-  FileSearch,
-  Clock3,
-  Flag,
-} from "lucide-react";
+  Routes,
+  Route,
+  useSearchParams,
+  Link,
+  useNavigate,
+} from "react-router-dom";
+import { NotebookPen, ShieldCheck } from "lucide-react";
+import "./register.css";
 import {
   agreement,
-  overview,
   issue,
   policy,
-  useRead,
   useWrite,
   useList,
   request,
   type Agreement,
 } from "./api";
-import { Badge, State, Pager, Select, Timeline, stamp } from "./shared";
+import { Badge, State, Pager, Select, stamp } from "./shared";
 import { useAppearance } from "./theme";
 import { Shell } from "./Shell";
 import { lazy, Suspense } from "react";
+const Users = lazy(() => import("./Users"));
 const Workspace = lazy(() => import("./Workspace"));
 import { useForm } from "react-hook-form";
 
-function Register({
-  rows,
-  compact = false,
-}: {
-  rows: Agreement[];
-  compact?: boolean;
-}) {
+function Register({ rows }: { rows: Agreement[] }) {
   return (
     <div className="scroll">
       <table>
         <thead>
           <tr>
             <th>Agreement</th>
-            {!compact && (
-              <>
-                <th>Counterparties</th>
-                <th>Effective</th>
-              </>
-            )}
+
+            <>
+              <th>Counterparties</th>
+              <th>Effective</th>
+            </>
             <th>Review status</th>
             <th>Findings</th>
             <th>Updated</th>
@@ -59,104 +48,25 @@ function Register({
             <tr key={r.id}>
               <td>
                 <Link to={"/agreements/" + r.id}>{r.name}</Link>
-                <small>{r.id.slice(0, 8).toUpperCase()}</small>
+                <small>
+                  v{r.revision} · {r.id.slice(0, 8).toUpperCase()}
+                </small>
               </td>
-              {!compact && (
-                <>
-                  <td>{r.parties || "—"}</td>
-                  <td>{r.effective || "—"}</td>
-                </>
-              )}
+
+              <>
+                <td>{r.parties || "—"}</td>
+                <td data-label="Effective">{r.effective || "—"}</td>
+              </>
               <td>
                 <Badge value={r.status} />
               </td>
-              <td>{r.finding_count}</td>
-              <td>{stamp(r.updated)}</td>
+              <td data-label="Findings">{r.finding_count}</td>
+              <td data-label="Updated">{stamp(r.updated)}</td>
             </tr>
           ))}
         </tbody>
       </table>
     </div>
-  );
-}
-function Home() {
-  const stats = useRead("overview", overview);
-  const queue = useList("contracts", agreement, 0, {
-    status: "AWAITING_REVIEW",
-  });
-  return (
-    <>
-      <h1>Review overview</h1>
-      <State query={stats}>
-        {(s) => (
-          <>
-            <div className="metrics">
-              {(
-                [
-                  ["Total agreements", s.agreements, Files, "agreements"],
-                  [
-                    "Awaiting review",
-                    s.awaiting,
-                    Clock3,
-                    "agreements?status=AWAITING_REVIEW",
-                  ],
-                  ["Open findings", s.open, Flag, "findings?status=OPEN"],
-                  [
-                    "High severity · open",
-                    s.high,
-                    TriangleAlert,
-                    "findings?severity=High&status=OPEN",
-                  ],
-                ] as const
-              ).map(([label, n, Icon, path]) => (
-                <Link key={label} to={"/" + path}>
-                  <Icon size={19} />
-                  {label}
-                  <strong>{n}</strong>
-                </Link>
-              ))}
-            </div>
-            <div className="dashboard">
-              <div>
-                <section>
-                  <h2>
-                    Review queue
-                    <Link to="/agreements">
-                      All agreements <ArrowUpRight size={15} />
-                    </Link>
-                  </h2>
-                  <State query={queue}>
-                    {(d) =>
-                      d.total ? (
-                        <Register rows={d.items.slice(0, 5)} compact />
-                      ) : (
-                        <p>No agreements awaiting review.</p>
-                      )
-                    }
-                  </State>
-                </section>
-                <section>
-                  <h2>Recently reviewed</h2>
-                  {s.recent.length ? (
-                    <Register rows={s.recent} compact />
-                  ) : (
-                    <p>Completed reviews will appear here.</p>
-                  )}
-                </section>
-              </div>
-              <section>
-                <h2>Recent activity</h2>
-                {s.activity.length ? (
-                  <Timeline items={s.activity} />
-                ) : (
-                  <p>No review decisions recorded.</p>
-                )}
-              </section>
-            </div>
-          </>
-        )}
-      </State>
-    </>
   );
 }
 function New() {
@@ -168,7 +78,15 @@ function New() {
   return (
     <>
       <h1>New agreement</h1>
-      <section className="max-w-xl">
+      <section className="createForm">
+        <div className="formIntro">
+          <NotebookPen />
+          <h2>Draft details</h2>
+          <p>
+            Give the agreement a recognizable name. You can attach up to eight
+            source files before analysis.
+          </p>
+        </div>
         <form
           onSubmit={handleSubmit((body) =>
             create.mutate(body, {
@@ -191,6 +109,7 @@ function New() {
   );
 }
 function Agreements() {
+  const [sort, sortBy] = useState("updated");
   const [q, search] = useState(""),
     [status, filter] = useState(
       new URLSearchParams(location.search).get("status") || "",
@@ -203,6 +122,7 @@ function Agreements() {
       <section>
         <div className="tools">
           <input
+            type="search"
             placeholder="Search name or party"
             aria-label="Search"
             onChange={(e) => {
@@ -219,11 +139,28 @@ function Agreements() {
               set(0);
             }}
           />
+          <select
+            aria-label="Sort this page"
+            onChange={(e) => sortBy(e.target.value)}
+          >
+            <option value="updated">Recently updated</option>
+            <option value="name">Name · this page</option>
+            <option value="findings">Most findings · this page</option>
+          </select>
+          <small>{data.data?.total ?? "…"} agreements</small>
         </div>
         <State query={data}>
           {(d) => (
             <>
-              <Register rows={d.items} />
+              <Register
+                rows={[...d.items].sort((a, b) =>
+                  sort === "name"
+                    ? a.name.localeCompare(b.name)
+                    : sort === "findings"
+                      ? b.finding_count - a.finding_count
+                      : 0,
+                )}
+              />
               <Pager page={page} set={set} total={d.total} />
             </>
           )}
@@ -233,10 +170,15 @@ function Agreements() {
   );
 }
 function Findings() {
-  const [filters, filter] = useState<Record<string, string>>(
-      Object.fromEntries(new URLSearchParams(location.search)),
-    ),
-    [page, set] = useState(0);
+  const [params, setParams] = useSearchParams();
+  const filters = Object.fromEntries(
+    ["severity", "category", "status"].map((k) => [k, params.get(k) || ""]),
+  );
+  const [page, set] = useState(0);
+  const filter = (obj: Record<string, string>) => {
+    setParams(Object.fromEntries(Object.entries(obj).filter(([, v]) => v)));
+    set(0);
+  };
   const data = useList("findings", issue, page, filters);
   const options = {
     severity: ["High", "Medium", "Low"],
@@ -265,21 +207,47 @@ function Findings() {
   return (
     <>
       <h1>Findings register</h1>
+      <div className="riskFilters">
+        <Risk
+          status={filters.status}
+          category={filters.category}
+          selected={filters.severity}
+          onSelect={(severity) =>
+            filter({
+              ...filters,
+              severity: filters.severity === severity ? "" : severity,
+            })
+          }
+        />
+        <section>
+          <h2>
+            Inspect findings
+            <button onClick={() => filter({})}>Reset filters</button>
+          </h2>
+          <p>
+            Compare severities across the selected category and status. Choose a
+            severity to narrow the results.
+          </p>
+          <div className="tools">
+            {Object.entries(options).map(([key, list]) => (
+              <Select
+                initial={filters[key]}
+                key={key + filters[key]}
+                name={"Any " + key}
+                values={list}
+                onChange={(v) => {
+                  filter({ ...filters, [key]: v });
+                  set(0);
+                }}
+              />
+            ))}
+          </div>
+        </section>
+      </div>
       <section>
-        <div className="tools">
-          {Object.entries(options).map(([key, list]) => (
-            <Select
-              initial={filters[key]}
-              key={key}
-              name={"Any " + key}
-              values={list}
-              onChange={(v) => {
-                filter({ ...filters, [key]: v });
-                set(0);
-              }}
-            />
-          ))}
-        </div>
+        <h2>
+          Matching findings <small>{data.data?.total ?? "…"} records</small>
+        </h2>
         <State query={data}>
           {(d) => (
             <>
@@ -310,8 +278,12 @@ function Findings() {
                           </Link>
                           <small>{f.policy_ref}</small>
                         </td>
-                        <td>{f.contract_id.slice(0, 8)}</td>
-                        <td>{f.category}</td>
+                        <td>
+                          <Link to={"/agreements/" + f.contract_id}>
+                            {f.contract_id.slice(0, 8)}
+                          </Link>
+                        </td>
+                        <td data-label="Category">{f.category}</td>
                         <td>
                           <Badge value={f.severity} />
                         </td>
@@ -349,9 +321,12 @@ function Policies() {
           {(d) => (
             <>
               {d.items.map(({ id, ...p }) => (
-                <details key={id + p.version}>
+                <details className="policy" key={id + p.version}>
                   <summary>
-                    {p.name} · {p.code} v{p.version}{" "}
+                    <ShieldCheck size={17} /> {p.name}{" "}
+                    <span>
+                      {p.code} · v{p.version}
+                    </span>{" "}
                     <Badge value={p.active ? p.severity : "Inactive"} />
                   </summary>
                   <form
@@ -422,7 +397,7 @@ function Policies() {
     </>
   );
 }
-import { Session, Users, useMember } from "./Session";
+import { Session, useMember } from "./Session";
 export default function App() {
   useAppearance();
   return (

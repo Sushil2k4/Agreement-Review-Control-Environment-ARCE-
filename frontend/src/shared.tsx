@@ -6,11 +6,24 @@ export function State<T>({
   query,
   children,
 }: {
-  query: { data?: T; error: Error | null };
+  query: { data?: T; error: Error | null; refetch?: () => unknown };
   children: (data: T) => ReactNode;
 }) {
-  if (query.error) return <p role="alert">{query.error.message}</p>;
-  if (!query.data) return <p role="status">Loading records…</p>;
+  if (query.error)
+    return (
+      <p role="alert">
+        {query.error.message}
+        {query.refetch && (
+          <button onClick={() => query.refetch?.()}>Retry</button>
+        )}
+      </p>
+    );
+  if (!query.data)
+    return (
+      <p className="pending" role="status">
+        Loading records…
+      </p>
+    );
   return children(query.data);
 }
 export function Badge({ value }: { value: string }) {
@@ -75,37 +88,51 @@ export const stamp = (d: string) =>
     dateStyle: "medium",
     timeStyle: "short",
   });
-export function Timeline({ items }: { items: z.infer<typeof event>[] }) {
+export function Timeline({
+  items,
+  compact = false,
+}: {
+  items: z.infer<typeof event>[];
+  compact?: boolean;
+}) {
   return (
-    <>
+    <div className="timeline">
+      {!items.length && <p>No matching events.</p>}
       {items.map((e) => (
         <article key={e.id}>
+          <Link
+            to={
+              "/agreements/" +
+              e.contract_id +
+              (e.finding_id ? "?finding=" + e.finding_id : "")
+            }
+          >
+            {e.action} · {e.contract_id.slice(0, 8)}
+          </Link>
           <small>
-            #{e.sequence} · {stamp(e.created_at)} · {e.actor}{" "}
-            {e.actor_id ? "· Authenticated" : "· System or legacy"}
+            {e.actor} · {e.previous && e.previous + " → "}
+            {e.current}
           </small>
-          <div>
-            <Link
-              to={
-                "/agreements/" +
-                e.contract_id +
-                (e.finding_id ? "?finding=" + e.finding_id : "")
-              }
-            >
-              {e.action} · {e.contract_id.slice(0, 8)}
-            </Link>
-          </div>
-          {e.previous} → {e.current}
-          {e.justification && <p>{e.justification}</p>}
-          <details>
-            <summary>Event details</summary>
-            <small>
-              {e.id} · {e.actor_id || "No authenticated identity"} · SHA-256{" "}
-              {e.event_hash}
-            </small>
-          </details>
+          <time dateTime={e.created_at}>
+            #{e.sequence} · {stamp(e.created_at)}
+          </time>
+          {!compact && (
+            <>
+              {e.justification && <p>{e.justification}</p>}
+              <details>
+                <summary>Event details</summary>
+                <small>Event {e.id}</small>
+                <small>
+                  {e.actor_id
+                    ? "Authenticated · " + e.actor_id
+                    : "System or legacy"}
+                </small>
+                <small>SHA-256 · {e.event_hash}</small>
+              </details>
+            </>
+          )}
         </article>
       ))}
-    </>
+    </div>
   );
 }

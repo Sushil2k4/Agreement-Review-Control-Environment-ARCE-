@@ -226,13 +226,21 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
           <button
             className="finder"
-            aria-label="Quick search"
+            title="Search workspace"
+            aria-keyshortcuts="Control+k Meta+k"
             onClick={() => open("palette")}
           >
             <Search size={16} />
             <span>Search workspace</span>
-            <kbd>
-              <Command size={12} /> K
+            <kbd aria-hidden="true">
+              <Command size={12} />
+              <svg aria-hidden="true" width="9" height="11" viewBox="0 0 9 11">
+                <path
+                  d="M1 0v11M8 0 1 6M3 4l5 7"
+                  fill="none"
+                  stroke="currentColor"
+                />
+              </svg>
             </kbd>
           </button>
           <ThemeButton />

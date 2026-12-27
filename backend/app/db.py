@@ -127,7 +127,14 @@ class Finding(Snapshot, Child, Base):
     status: M[str] = col(default="PENDING", index=True)
 
 
-class Event(Child, Base):
+class Event(Base):
+    contract_id: M[UUID | None] = col(ForeignKey("contracts.id"), index=True)
+    member_id: M[UUID | None] = col(ForeignKey("users.id"))
+    __table_args__ = (
+        CheckConstraint(
+            "(contract_id IS NULL) <> (member_id IS NULL)", name="event_scope"
+        ),
+    )
     sequence: M[int] = col(unique=True)
     version_id: M[UUID | None] = col(ForeignKey("document_versions.id"))
     previous_hash: M[str]

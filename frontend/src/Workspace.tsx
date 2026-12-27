@@ -1,3 +1,5 @@
+import { Drop } from "./Drop";
+import "./document.css";
 import { useMember } from "./Session";
 import { Decision, History } from "./Decision";
 import { useState } from "react";
@@ -33,19 +35,18 @@ function Draft({ data }: { data: Agreement }) {
           upload.mutate(new FormData(form), { onSuccess: () => form.reset() });
         }}
       >
-        <label>
-          Searchable PDF or UTF-8 TXT · up to 5 MiB
-          <input required name="file" type="file" accept=".pdf,.txt" />
-        </label>
+        <Drop pending={busy} />
         <div className="tools">
-          <button disabled={busy}>Upload document</button>
+          <button disabled={busy}>
+            {upload.isPending ? "Uploading…" : "Upload document"}
+          </button>
           <button
             type="button"
             className="primary"
             disabled={busy || !data.documents?.length}
             onClick={() => analyze.mutate(undefined)}
           >
-            Run analysis
+            {analyze.isPending ? "Analyzing…" : "Run analysis"}
           </button>
         </div>
         <small>
@@ -71,6 +72,9 @@ function Evidence({
   versionId?: string;
 }) {
   const [page, set] = useState(0);
+  const [search, type] = useState("");
+  const [category, choose] = useState("");
+  const [active, focus] = useState("");
   const rows = useList(
     "contracts/" + data.id + "/clauses",
     clause,
@@ -83,23 +87,79 @@ function Evidence({
       <State query={rows}>
         {(d) => (
           <>
-            {d.items.map((x) => (
-              <article
-                key={x.id}
-                className={selected?.clause_id === x.id ? "highlight" : ""}
+            <div className="tools">
+              <input
+                type="search"
+                aria-label="Search clauses on this page"
+                placeholder="Find text on this page"
+                value={search}
+                onChange={(e) => type(e.target.value)}
+              />
+              <select
+                aria-label="Clause category on this page"
+                value={category}
+                onChange={(e) => choose(e.target.value)}
               >
-                <small>
-                  {
-                    data.documents?.find((doc) => doc.id === x.document_id)
-                      ?.filename
-                  }{" "}
-                  · {x.section} {x.page && "· p. " + x.page} · {x.category}{" "}
-                  {x.uncertain && "· Check classification"}
-                </small>
-                <div className="source">{x.original}</div>
-              </article>
-            ))}
-            <Pager page={page} set={set} total={d.total} />
+                <option value="">All categories</option>
+                {Array.from(new Set(d.items.map((x) => x.category))).map(
+                  (c) => (
+                    <option key={c}>{c}</option>
+                  ),
+                )}
+              </select>
+            </div>
+            {selected?.clause_id &&
+              !d.items.some(
+                (x) =>
+                  x.id === selected.clause_id && matches(x, search, category),
+              ) && <LinkedClause id={selected.clause_id} version={versionId} />}
+            {!d.items.some((x) => matches(x, search, category)) && (
+              <p>No clauses match on this page.</p>
+            )}
+            {d.items
+              .filter((x) => matches(x, search, category))
+              .map((x) => (
+                <article
+                  key={x.id}
+                  className={
+                    (selected?.clause_id === x.id ? "highlight" : "") +
+                    (active === x.id ? " activeClause" : "")
+                  }
+                >
+                  <small>
+                    {
+                      data.documents?.find((doc) => doc.id === x.document_id)
+                        ?.filename
+                    }{" "}
+                    · {x.section} {x.page && "· p. " + x.page} · {x.category}{" "}
+                    {x.uncertain && "· Check classification"}
+                  </small>
+                  <div className="source">{x.original}</div>
+                  <button
+                    className="clauseButton"
+                    aria-expanded={active === x.id}
+                    onClick={() => focus(active === x.id ? "" : x.id)}
+                  >
+                    Inspect clause
+                  </button>
+                  {active === x.id && (
+                    <Related
+                      contract={data.id}
+                      version={x.version_id}
+                      id={x.id}
+                    />
+                  )}
+                </article>
+              ))}
+            <Pager
+              page={page}
+              set={(n) => {
+                choose("");
+                type("");
+                set(n);
+              }}
+              total={d.total}
+            />
           </>
         )}
       </State>
@@ -170,6 +230,7 @@ function Snapshot({
   selected?: Issue;
   v: z.infer<typeof version>;
 }) {
+  const [reading, toggle] = useState(false);
   const historical = v.number !== data.revision;
   const [page, set] = useState(0);
   const findings = useList("findings", issue, page, {
@@ -178,28 +239,46 @@ function Snapshot({
   });
   return (
     <>
-      <section>
+      <section className="snapshot">
         <h2>
           {historical ? "Historical snapshot" : "Current snapshot"} · v
-          {v.number} · {v.status}{" "}
+          {v.number} <Badge value={v.status} />{" "}
           {historical && (
             <Link to={"/agreements/" + data.id}>Return to current</Link>
           )}
         </h2>
-        <small className="px-5 py-2">
+        <small>
           {v.snapshot.title} · {v.snapshot.analysis}
         </small>
+        <div className="tools docActions">
+          <button aria-pressed={reading} onClick={() => toggle(!reading)}>
+            {reading ? "Show findings" : "Reading mode"}
+          </button>
+          <a href="#history">Audit history</a>
+        </div>
       </section>
       <Trace v={v} />
-      <div className="split">
+      <div className={reading ? "reading" : "split inspection"}>
         <Evidence
           data={{ ...data, documents: v.files }}
           selected={selected}
           versionId={v.id}
         />
-        <div>
+        <div hidden={reading}>
           <section>
             <h2>Findings · {findings.data?.total ?? "…"}</h2>
+            {selected?.clause_id && (
+              <button
+                className="jump"
+                onClick={() =>
+                  document
+                    .querySelector(".highlight")
+                    ?.scrollIntoView({ block: "center" })
+                }
+              >
+                Locate evidence
+              </button>
+            )}
             {selected && <Panel f={selected} historical={historical} />}
             <State query={findings}>
               {(d) => (
@@ -212,7 +291,8 @@ function Snapshot({
                       }
                       to={"?finding=" + f.id}
                     >
-                      <Badge value={f.status} /> {f.description}
+                      <Badge value={f.severity} /> <Badge value={f.status} />{" "}
+                      {f.description}
                     </Link>
                   ))}
                   <Pager page={page} set={set} total={d.total} />
@@ -282,6 +362,65 @@ export default function Workspace() {
           )}
           <History id={data.id} />{" "}
         </>
+      )}
+    </State>
+  );
+}
+
+function matches(x: z.infer<typeof clause>, q: string, c: string) {
+  return (
+    (!c || c === x.category) &&
+    (x.section + " " + x.original)
+      .toLowerCase()
+      .includes(q.trim().toLowerCase())
+  );
+}
+function LinkedClause({ id, version }: { id: string; version?: string }) {
+  const query = useRead("clauses/" + id, clause);
+  return (
+    <State query={query}>
+      {(c) =>
+        c.version_id === version ? (
+          <article className="highlight">
+            <small>Selected evidence · {c.section}</small>
+            <div className="source">{c.original}</div>
+          </article>
+        ) : null
+      }
+    </State>
+  );
+}
+function Related({
+  contract,
+  version,
+  id,
+}: {
+  contract: string;
+  version: string;
+  id: string;
+}) {
+  const [page, set] = useState(0);
+  const query = useList("findings", issue, page, {
+    contract_id: contract,
+    version_id: version,
+  });
+  return (
+    <State query={query}>
+      {(d) => (
+        <div>
+          <small>Clause {id}</small>
+          {d.items
+            .filter((f) => f.clause_id === id)
+            .map((f) => (
+              <Link key={f.id} className="row" to={"?finding=" + f.id}>
+                <Badge value={f.severity} /> {f.description}
+              </Link>
+            ))}
+          {!d.items.some((f) => f.clause_id === id) && (
+            <small>No linked findings on this results page.</small>
+          )}
+          {d.total > 20 && <Pager page={page} set={set} total={d.total} />}
+        </div>
       )}
     </State>
   );

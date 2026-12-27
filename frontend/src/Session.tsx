@@ -9,11 +9,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { SignIn, SignUp, UserButton, useAuth } from "@clerk/react";
 import { Navigate, useLocation } from "react-router-dom";
 import { z } from "zod";
-import { ApiError, connectSession, request, useRead, useWrite } from "./api";
+import { ApiError, connectSession, useRead } from "./api";
 import { Gate, Boot } from "./Gate";
-import { Verify } from "./Versions";
 
-const profile = z.object({
+export const profile = z.object({
   id: z.string(),
   clerk_user_id: z.string().nullable(),
   full_name: z.string(),
@@ -21,7 +20,7 @@ const profile = z.object({
   email: z.string(),
   is_active: z.boolean(),
 });
-type Profile = z.infer<typeof profile>;
+export type Profile = z.infer<typeof profile>;
 const Context = createContext<Profile | null>(null);
 export const useMember = () => useContext(Context);
 
@@ -117,7 +116,8 @@ function Membership({ children }: { children: ReactNode }) {
           {me.error instanceof ApiError && me.error.status === 403 && (
             <article>
               Signed in to Clerk. Share this user ID with your workspace
-              administrator to request access.<small>{userId}</small>
+              administrator to request access. After admission, select Retry.
+              <small>{userId}</small>
             </article>
           )}
           <button onClick={() => me.refetch()}>Retry</button>
@@ -136,111 +136,5 @@ export function Account() {
         <small>{user?.role.replaceAll("_", " ")}</small>
       </div>
     </div>
-  );
-}
-function Roles() {
-  return (
-    <>
-      <option>READ_ONLY</option>
-      <option>REVIEWER</option>
-      <option>ADMIN</option>
-    </>
-  );
-}
-export function Users() {
-  const me = useMember();
-  const users = useRead("users", profile.array());
-  const create = useWrite((data: unknown) => request("users", profile, data));
-  const update = useWrite(({ id, role, is_active }: Profile) =>
-    request("users/" + id, profile, { role, is_active }, "PUT"),
-  );
-  return (
-    <>
-      <h1>Workspace access</h1>
-      <Verify />
-      <section>
-        <h2>Admit an existing Clerk user</h2>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            const target = e.currentTarget;
-            const body = Object.fromEntries(new FormData(target));
-            if (!body.internal_id) delete body.internal_id;
-            create.mutate(body, { onSuccess: () => target.reset() });
-          }}
-        >
-          <label>
-            Verified Clerk user ID
-            <input name="clerk_user_id" required pattern="user_[A-Za-z0-9]+" />
-          </label>
-          <label>
-            Membership
-            <select name="internal_id">
-              <option value="">New read-only member</option>
-              {users.data
-                ?.filter(
-                  (u) => !u.clerk_user_id && u.is_active && u.role !== "ADMIN",
-                )
-                .map((u) => (
-                  <option key={u.id} value={u.id}>
-                    Link {u.email} · {u.role}
-                  </option>
-                ))}
-            </select>
-          </label>
-          <small>
-            Confirm the subject in Clerk before linking. Existing roles are
-            preserved. Administrator linking requires the operator command.
-          </small>
-          <button disabled={create.isPending}>Grant access</button>
-          {create.isSuccess && <p role="status">Identity linked.</p>}
-        </form>
-      </section>
-      <section>
-        <h2>Members</h2>
-        {users.isPending && <p>Loading…</p>}
-        {[users.error, create.error, update.error].map(
-          (e, i) =>
-            e && (
-              <p key={i} role="alert">
-                {e.message}
-              </p>
-            ),
-        )}
-        {users.data?.map((u) => (
-          <article key={u.id}>
-            {u.email} · {u.role} · {u.is_active ? "Active" : "Disabled"}{" "}
-            <small>
-              {u.clerk_user_id || "Unlinked"} · {u.id}
-            </small>
-            {me?.id !== u.id && (
-              <div className="tools">
-                <button
-                  disabled={update.isPending}
-                  onClick={() =>
-                    update.mutate({ ...u, is_active: !u.is_active })
-                  }
-                >
-                  {u.is_active ? "Disable" : "Activate"}
-                </button>
-                <select
-                  disabled={!u.clerk_user_id || update.isPending}
-                  aria-label={"Role for " + u.email}
-                  value={u.role}
-                  onChange={(e) =>
-                    update.mutate({
-                      ...u,
-                      role: profile.shape.role.parse(e.target.value),
-                    })
-                  }
-                >
-                  <Roles />
-                </select>
-              </div>
-            )}
-          </article>
-        ))}
-      </section>
-    </>
   );
 }

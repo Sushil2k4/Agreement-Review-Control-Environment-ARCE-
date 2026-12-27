@@ -25,6 +25,7 @@ function IdentityProvider() {
   const dark = useTheme() === "dark";
   return (
     <ClerkProvider
+      telemetry={{ disabled: true }}
       localization={{
         signIn: {
           start: { title: "Sign in to ARCE", titleCombined: "Sign in to ARCE" },

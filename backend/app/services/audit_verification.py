@@ -30,6 +30,8 @@ FIELDS = (
 
 def digest(event: Event) -> str:
     payload = {k: getattr(event, k) for k in FIELDS}
+    if event.member_id is not None:
+        payload["member_id"] = event.member_id
     t = event.created_at
     if t.tzinfo is None:
         t = t.replace(tzinfo=timezone.utc)

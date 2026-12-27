@@ -109,7 +109,9 @@ export async function request<T>(
   method = "POST",
 ): Promise<T> {
   const current = source;
-  const token = await current?.getToken();
+  const token = await current?.getToken().catch(() => {
+    throw new ApiError(503, "Session service unavailable. Try again.");
+  });
   if (!current || !token || current !== source) {
     current?.expire();
     throw new ApiError(401, "Sign in required");
@@ -126,6 +128,11 @@ export async function request<T>(
         : { "Content-Type": "application/json" }),
     },
     body: body === undefined ? undefined : form ? body : JSON.stringify(body),
+  }).catch(() => {
+    throw new ApiError(
+      503,
+      "Connection interrupted. Reload to check changes before retrying.",
+    );
   });
   if (response.status === 401) {
     current.expire();
@@ -142,7 +149,13 @@ export async function request<T>(
       (await response.json().catch(() => null))?.detail ||
         "Request failed (" + response.status + ")",
     );
-  return schema.parse(await response.json());
+  const parsed = schema.safeParse(await response.json().catch(() => null));
+  if (!parsed.success)
+    throw new ApiError(
+      502,
+      "Unexpected response. Reload to check the latest records.",
+    );
+  return parsed.data;
 }
 export function useRead<T>(path: string, schema: z.ZodType<T>) {
   return useQuery({

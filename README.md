@@ -1,12 +1,28 @@
-# ARCE 2.1 · Agreement Review & Control Environment
+# ARCE 3.0 · Agreement Review & Control Environment
 
 An independent portfolio project for structured contract analysis, version comparison and attributed human review. All bundled agreements and controls are fictional. There is no institutional affiliation or endorsement. Use synthetic data only.
 
+![ARCE review overview with the interactive agreement seal, risk distribution and review queue](docs/v3/screens/overview.jpg)
+
+## Explore ARCE
+
+Open the [interface guide](docs/v3/interface.md) for keyboard commands, document inspection and role permissions. See the [visual walkthrough and verification notes](docs/v3/verification.md) for measured results and limitations.
+
+| Sign in | Compare revisions |
+| --- | --- |
+| ![Clerk sign in beside the ARCE seal](docs/v3/screens/signin.jpg) | ![Paired source clauses with changed notice period](docs/v3/screens/comparison.jpg) |
+
+Use **Ctrl+K** or **Command+K** to navigate and search. The overview connects live severity counts to both the 3D seal and an accessible legend. Choose **Reading mode** for uninterrupted document text. Switch between graphite and porcelain using the toolbar.
+
 ## Start or upgrade locally
+
+Read the [3.1 acceptance and release decision](docs/v3.1/production-readiness.md). This branch adds scoped membership history and requires an API migration. Back up your existing 2.1 or 3.0 deployment first. Keep the same project, volume and environment, then run `docker compose up -d --build --wait` and `docker compose exec api alembic check`. Existing linked administrators should sign in normally. Use **Access** for [new members](docs/v3.1/membership-lifecycle.md).
+
+### First installation or older database
 
 Install Docker Desktop with Linux containers, Compose v2 and Python 3.12+. Use a Clerk development application with verified primary email. Only the publishable key belongs in the web build.
 
-1. For an upgrade, retain your .env, project name and PostgreSQL volume. Take a private backup and follow the [migration plan](docs/v2/clerk-migration-plan.md). Startup removes legacy password and session data.
+1. For an upgrade from 2.0, retain your .env, project name and PostgreSQL volume. Take a private backup and follow the [migration plan](docs/v2/clerk-migration-plan.md). Startup removes legacy password and session data.
 2. For a fresh installation copy .env.example to .env. Run `python setup_demo.py` to fill a missing database password. Complete the [Clerk configuration](docs/v2/clerk-authentication.md) before building.
 3. Start the stack from the repository root.
 
@@ -49,7 +65,7 @@ flowchart TD
 
 | Location | Responsibilities |
 | --- | --- |
-| frontend/src | Vite, React Router, TanStack Query, React Hook Form, Zod, Tailwind and Lucide |
+| frontend/src | Vite, React Router, TanStack Query, React Hook Form, Zod, Obsidian CSS, Lucide and Three.js |
 | backend/app | FastAPI, Pydantic, SQLAlchemy, authentication, versions, comparison, rules, retrieval and logging |
 | backend/app/services | Audit append and independent traversal |
 | backend/migrations | Original baseline through v21_retire |
@@ -88,7 +104,7 @@ npm test
 npm run build
 ```
 
-Vite proxies /api to port 8130. For live Clerk testing use a **disposable database**. The [verification guide](docs/v2/test-strategy.md) covers browser setup, role changes and PostgreSQL concurrency tests.
+Vite proxies /api to port 8130. For live Clerk testing use a **disposable database**. Follow the [browser test setup](docs/v3/interface.md#running-checks). The [verification guide](docs/v2/test-strategy.md) covers browser setup, role changes and PostgreSQL concurrency tests.
 
 ## Engineering notes
 

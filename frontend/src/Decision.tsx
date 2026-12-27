@@ -1,16 +1,34 @@
+import { Modal } from "./ui";
 import { useState } from "react";
 import { issue, request, useWrite, type Issue, useList, event } from "./api";
 import { Pager, State, Timeline } from "./shared";
 export function History({ id }: { id: string }) {
   const [page, set] = useState(0);
+  const [q, search] = useState("");
   const query = useList("contracts/" + id + "/audit", event, page);
   return (
-    <section>
+    <section id="history">
       <h2>Audit history</h2>
+      <div className="tools">
+        <input
+          type="search"
+          placeholder="Search events on this page"
+          aria-label="Search events on this page"
+          value={q}
+          onChange={(e) => search(e.target.value)}
+        />
+      </div>
       <State query={query}>
         {(data) => (
           <>
-            <Timeline items={data.items} />
+            <Timeline
+              items={data.items.filter((e) =>
+                [e.action, e.actor, e.current, e.justification, e.sequence]
+                  .join(" ")
+                  .toLowerCase()
+                  .includes(q.toLowerCase()),
+              )}
+            />
             <Pager page={page} set={set} total={data.total} />
           </>
         )}
@@ -24,6 +42,7 @@ export function Decision({ f }: { f: Issue }) {
   const review = useWrite((body: unknown) =>
     request("findings/" + f.id + "/review", issue, body),
   );
+  const [confirm, ask] = useState<string | null>(null);
   const reason = ["REJECTED", "OVERRIDDEN"].includes(status);
   if (!["PENDING", "IN_REVIEW"].includes(f.status))
     return <p role="status">Decision recorded · {f.status}</p>;
@@ -37,7 +56,7 @@ export function Decision({ f }: { f: Issue }) {
         if (reason && !justification)
           return warn("Enter a justification for this decision.");
         warn("");
-        review.mutate({ status, justification: justification || null });
+        ask(justification);
       }}
     >
       <label>
@@ -63,6 +82,35 @@ export function Decision({ f }: { f: Issue }) {
       <button disabled={review.isPending} className="primary">
         Record decision
       </button>
+      {confirm !== null && (
+        <Modal title="Confirm decision" close={() => ask(null)}>
+          <article>
+            <h3>{f.description}</h3>
+            <p>
+              {status.replaceAll("_", " ")} ·{" "}
+              {status === "IN_REVIEW"
+                ? "This starts the review."
+                : "This is a permanent decision."}
+            </p>
+            {confirm && <blockquote>{confirm}</blockquote>}
+            <div className="tools">
+              <button type="button" data-first onClick={() => ask(null)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className={reason ? "caution" : "primary"}
+                onClick={() => {
+                  review.mutate({ status, justification: confirm || null });
+                  ask(null);
+                }}
+              >
+                Confirm decision
+              </button>
+            </div>
+          </article>
+        </Modal>
+      )}
       {(error || review.error) && (
         <p role="alert">{error || review.error?.message}</p>
       )}

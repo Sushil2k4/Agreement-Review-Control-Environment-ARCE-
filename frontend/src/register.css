@@ -1,0 +1,120 @@
+.riskFilters {
+  display: grid;
+  grid-template-columns: minmax(340px, 0.85fr) 1.3fr;
+  gap: var(--gap);
+  clear: both;
+}
+.riskFilters p {
+  margin-top: 0;
+}
+.riskFilters .tools select {
+  flex: 1 1 120px;
+}
+.tools input[type="search"] {
+  flex: 1;
+  min-width: 160px;
+}
+.createForm {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  max-width: 940px;
+  overflow: hidden;
+}
+.formIntro {
+  background:
+    radial-gradient(ellipse at 0% 0%, var(--ambient), transparent 86%),
+    var(--raised);
+  padding: 30px;
+}
+.formIntro svg,
+.policy svg {
+  color: var(--accent);
+}
+.formIntro h2 {
+  padding: 12px 0 0;
+  font-size: 21px;
+}
+.createForm form {
+  border: 0;
+  padding: 34px;
+}
+.policy summary {
+  padding: 8px 0;
+  line-height: 2;
+}
+.policy summary span:not(.badge) {
+  margin-inline: 10px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.policy summary .badge {
+  float: right;
+}
+.policy svg {
+  vertical-align: -4px;
+  margin-inline: 8px;
+}
+.policy[open] {
+  background: var(--wash);
+}
+.policy fieldset {
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  align-items: end;
+}
+.policy fieldset label:first-child {
+  grid-column: 1/-1;
+}
+.pending[role="status"] {
+  color: var(--muted);
+  overflow: hidden;
+}
+.pending:before {
+  margin-bottom: 12px;
+}
+@media (max-width: 960px) {
+  .riskFilters,
+  .createForm {
+    grid-template-columns: 1fr;
+  }
+  .policy summary .badge {
+    float: none;
+  }
+}
+@media (max-width: 650px) {
+  .tools input[type="search"] {
+    flex-basis: 100%;
+  }
+  .scroll table,
+  .scroll tbody,
+  .scroll tr {
+    display: block;
+  }
+  .scroll thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .scroll tr {
+    padding: 12px;
+    border-top: 1px solid var(--line);
+  }
+  .scroll td {
+    display: inline-block;
+    min-width: 0;
+    padding: 4px;
+    border: 0;
+  }
+  .scroll td:first-child {
+    display: block;
+    font-size: 15px;
+  }
+  .scroll td::before {
+    content: attr(data-label);
+    color: var(--fine);
+    font-size: 12px;
+    margin-right: 4px;
+  }
+}
