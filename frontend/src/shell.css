@@ -144,7 +144,7 @@ nav a.active {
   max-width: 1670px;
   margin: auto;
   padding: 32px var(--pad) 60px;
-  animation: arrive var(--mid) var(--ease);
+  animation: workspaceEntry 340ms var(--ease);
 }
 main:focus {
   outline: none;
@@ -305,5 +305,40 @@ main:focus {
     clip-path: inset(50%);
     overflow: hidden;
     white-space: nowrap;
+  }
+}
+
+@keyframes workspaceEntry {
+  from {
+    transform: perspective(1200px) translate3d(0, 7px, -16px) rotateX(0.45deg);
+    opacity: 0.65;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+.desk main > h1 {
+  letter-spacing: -0.043em;
+  text-wrap: balance;
+}
+.desk main > h1::before {
+  content: "";
+  display: inline-block;
+  height: 0.75em;
+  width: 3px;
+  margin-right: 0.45em;
+  background: linear-gradient(var(--accent), transparent);
+  transform-origin: bottom;
+  animation: riseRule 420ms var(--ease);
+}
+@keyframes riseRule {
+  from {
+    transform: scaleY(0);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open] {
+    animation: workspaceEntry 0.23s var(--ease);
   }
 }

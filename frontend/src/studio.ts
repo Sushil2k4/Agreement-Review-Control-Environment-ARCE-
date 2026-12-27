@@ -1,3 +1,4 @@
+import { orbits } from "./orbits";
 import { sequence, travel } from "./choreography";
 import { installLighting } from "./lighting";
 import { portal } from "./portal";
@@ -83,7 +84,9 @@ export function mount(
   scene.add(root);
   camera.position.set(4.5, 5.2, 7);
   camera.lookAt(0, 0.14, 0);
-  const housing = canvas.closest(".stage") ? portal(scene, camera) : null;
+  const opening = !!canvas.closest(".boot");
+  const trails = orbits(scene, camera);
+  const housing = canvas.closest(".stage,.boot") ? portal(scene, camera) : null;
   if (housing) root.scale.setScalar(0.8);
   const illuminate = installLighting(scene);
   const metal = (color: number, roughness = 0.28, metalness = 0.86) =>
@@ -221,7 +224,7 @@ export function mount(
     frame = 0;
     if (!visible || document.hidden) return;
     if (!start) start = t;
-    const u = Math.min(1, (t - start) / 760),
+    const u = Math.min(1, (t - start) / (opening ? 1600 : 900)),
       ease = 1 - Math.pow(1 - u, 4);
     const damping = 1 - Math.exp(-Math.min(64, t - last) / 112);
     last = t;
@@ -259,6 +262,11 @@ export function mount(
       p.rotation.y = (i - 1) * (0.065 + (1 - ease) * 0.35);
       if (Math.abs(offset - p.position.x) > 0.001) dirty = true;
     });
+    if (opening) {
+      root.scale.setScalar(0.79 * T.MathUtils.smoothstep(u, 0.08, 0.64));
+      root.rotation.z = (1 - ease) * 0.52;
+    }
+    trails.update(u, index, reveal);
     housing?.update(root.rotation.y, root.rotation.x, 1 - ease);
     renderer.render(scene, camera);
     if (dirty) draw();
@@ -327,6 +335,7 @@ export function mount(
   document.addEventListener("visibilitychange", draw);
   return () => {
     cancelAnimationFrame(frame);
+    trails.dispose();
     housing?.dispose();
     window.removeEventListener("scroll", syncScroll);
     model?.style.removeProperty("--depth");
