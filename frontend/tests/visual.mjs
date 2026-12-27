@@ -17,8 +17,20 @@ const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
 page.setDefaultTimeout(45000);
 const root = "http://localhost:5173";
 const errors = [];
+let dnsCheck;
+const requests = new Map();
+
 page.on("pageerror", (e) => errors.push(e.name));
 page.on("response", (r) => {
+  if (r.url().startsWith(root + "/api/")) {
+    const label =
+      r.request().method() +
+      " " +
+      new URL(r.url()).pathname.replace(/[0-9a-f-]{36}/gi, "{id}") +
+      " " +
+      r.status();
+    requests.set(label, (requests.get(label) || 0) + 1);
+  }
   if (r.status() >= 400)
     errors.push(
       "HTTP " +
@@ -28,6 +40,19 @@ page.on("response", (r) => {
     );
 });
 page.on("requestfailed", (r) => {
+  const hostname = new URL(r.url()).hostname;
+  if (
+    !dnsCheck &&
+    hostname.endsWith(".protect.clerk.com") &&
+    r.failure()?.errorText === "net::ERR_NAME_NOT_RESOLVED"
+  ) {
+    dnsCheck = import("node:dns/promises").then(({ lookup }) =>
+      lookup(hostname).then(
+        () => console.log("OS lookup succeeded"),
+        (e) => console.log("OS lookup", e.code),
+      ),
+    );
+  }
   if (r.failure()?.errorText !== "net::ERR_ABORTED")
     errors.push(
       (new URL(r.url()).hostname.endsWith(".protect.clerk.com")
@@ -238,6 +263,8 @@ try {
   await snap("fallback");
   await clerk.signOut({ page });
 } finally {
+  await dnsCheck;
+  console.log("Local API status counts", Object.fromEntries(requests));
   console.log("diagnostics", JSON.stringify([...new Set(errors)]));
   await browser.close();
 }
